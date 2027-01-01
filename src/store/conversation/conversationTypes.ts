@@ -137,6 +137,8 @@ export interface PendingMessage extends SendMessagePayload {
   createdAt: number;
   messageType: typeof MESSAGE_TYPES.OUTGOING;
   attachments: { id: string; fileType?: string; dataUrl?: string }[] | null;
+  /** The app lost contact while sending, so the server may have the message already. */
+  mayHaveBeenSent?: boolean;
   senderId: number;
   senderType: string;
 }

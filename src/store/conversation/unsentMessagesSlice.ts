@@ -20,6 +20,8 @@ import { addOrUpdateMessage, removeUnsentMessage } from './conversationSlice';
  */
 export interface UnsentMessagesState {
   messages: Record<string, PendingMessage>;
+  /** The recording in progress, kept in case the app closes before the user sends it. */
+  recordingDraft?: PendingMessage;
 }
 
 const initialState: UnsentMessagesState = { messages: {} };
@@ -27,7 +29,14 @@ const initialState: UnsentMessagesState = { messages: {} };
 const unsentMessagesSlice = createSlice({
   name: 'unsentMessages',
   initialState,
-  reducers: {},
+  reducers: {
+    saveRecordingDraft: (state, { payload }: PayloadAction<PendingMessage>) => {
+      state.recordingDraft = payload;
+    },
+    clearRecordingDraft: state => {
+      delete state.recordingDraft;
+    },
+  },
   extraReducers: builder => {
     builder
       .addCase(
@@ -48,16 +57,25 @@ const unsentMessagesSlice = createSlice({
   },
 });
 
-/** An upload does not survive the app closing, so what was being sent has to be retried. */
-export const failInterruptedMessages = (state: UnsentMessagesState): UnsentMessagesState => ({
-  ...state,
-  messages: Object.fromEntries(
-    Object.entries(state.messages ?? {}).map(([id, message]) => [
-      id,
-      { ...message, status: MESSAGE_STATUS.FAILED },
-    ]),
-  ),
-});
+export const { saveRecordingDraft, clearRecordingDraft } = unsentMessagesSlice.actions;
+
+/** Uploads and recordings do not survive the app closing. Both become messages to retry. */
+export const failInterruptedMessages = ({
+  recordingDraft,
+  ...state
+}: UnsentMessagesState): UnsentMessagesState => {
+  const messages = Object.values(state.messages ?? {}).map(message => ({
+    ...message,
+    mayHaveBeenSent: message.mayHaveBeenSent || message.status === MESSAGE_STATUS.PROGRESS,
+  }));
+  if (recordingDraft) messages.push({ ...recordingDraft, mayHaveBeenSent: false });
+  return {
+    ...state,
+    messages: Object.fromEntries(
+      messages.map(message => [message.id, { ...message, status: MESSAGE_STATUS.FAILED }]),
+    ),
+  };
+};
 
 const withMessage = (conversation: Conversation, unsent: Message): Conversation => {
   const { messages } = conversation;

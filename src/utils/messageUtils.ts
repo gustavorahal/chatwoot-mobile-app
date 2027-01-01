@@ -61,7 +61,9 @@ export const hasMessageFailedWithExternalError = (message: Message | PendingMess
  */
 export const canRetryMessage = (message: Message, canSendPublicReply = true): boolean => {
   const { status, content, attachments, createdAt, private: isPrivate } = message;
-  if (status !== MESSAGE_STATUS.FAILED || hasOneDayPassed(createdAt)) {
+  // The server only retries recent messages. One that never left the app has no such limit.
+  const isTooOld = !isUnsentMessage(message) && hasOneDayPassed(createdAt);
+  if (status !== MESSAGE_STATUS.FAILED || isTooOld) {
     return false;
   }
   // A public reply cannot be delivered once the reply window has closed. Private notes never leave
@@ -71,6 +73,10 @@ export const canRetryMessage = (message: Message, canSendPublicReply = true): bo
   }
   return !!content || !!attachments?.length;
 };
+
+/** The app created the message and the server has not confirmed it. */
+export const isUnsentMessage = ({ id, echoId }: Pick<Message, 'id' | 'echoId'>): boolean =>
+  typeof id === 'string' && id === echoId;
 
 export const buildCreatePayload = (data: PendingMessage): MessageBuilderPayload => {
   let payload;

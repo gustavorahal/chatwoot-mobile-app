@@ -40,17 +40,19 @@ import {
   hasMessageFailedWithExternalError,
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
+import { rebuildOggFile } from '@/utils/oggOpus';
 import { Platform } from 'react-native';
 import type { AppThunk, RootState } from '@/store';
 import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
 import type { AccountScopedRequestConfig } from '@/services/APIService';
 
-// Without a limit, an upload on a dead connection stays in progress and cannot be retried.
+// Without a limit, a message on a dead connection stays in progress and cannot be retried.
 const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+const TEXT_TIMEOUT_MS = 60 * 1000;
 
 const getSendMessageConfig = ({ file, accountId }: PendingMessage): AccountScopedRequestConfig => ({
   accountId,
-  timeout: file ? UPLOAD_TIMEOUT_MS : undefined,
+  timeout: file ? UPLOAD_TIMEOUT_MS : TEXT_TIMEOUT_MS,
   headers: { 'Content-Type': getSendMessageContentType(file) },
 });
 
@@ -58,6 +60,18 @@ const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
   if (!file) return 'application/json';
   return Platform.OS === 'ios' ? file.type : 'multipart/form-data';
 };
+
+const createMessage = async (pendingMessage: PendingMessage) => {
+  const { conversationId, file } = pendingMessage;
+  if (file?.isVoiceMessage && file.type === 'audio/ogg') await rebuildOggFile(file.uri);
+  return ConversationService.sendMessage(
+    conversationId,
+    buildCreatePayload(pendingMessage),
+    getSendMessageConfig(pendingMessage),
+  );
+};
+
+const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
 
 export const conversationActions = {
   fetchConversations: createAsyncThunk<ConversationListResponse, ConversationPayload>(
@@ -105,7 +119,6 @@ export const conversationActions = {
   sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload>(
     'conversations/sendMessage',
     async (sendMessagePayload, { dispatch, getState, rejectWithValue }) => {
-      const { conversationId } = sendMessagePayload;
       const pendingMessage = createPendingMessage({
         accountId: selectCurrentUserAccountId(getState() as RootState),
         ...sendMessagePayload,
@@ -119,12 +132,7 @@ export const conversationActions = {
             status: MESSAGE_STATUS.PROGRESS,
           },
         });
-        const payload = buildCreatePayload(pendingMessage);
-        const response = await ConversationService.sendMessage(
-          conversationId,
-          payload,
-          getSendMessageConfig(pendingMessage),
-        );
+        const response = await createMessage(pendingMessage);
 
         const camelCaseMessage = transformMessage(response);
 
@@ -147,6 +155,7 @@ export const conversationActions = {
             meta: {
               error: errorMessage,
             },
+            mayHaveBeenSent: hasTimedOut(error),
             status: MESSAGE_STATUS.FAILED,
           },
         });
@@ -188,13 +197,7 @@ export const conversationActions = {
         if (hasMessageFailedWithExternalError(failedMessage)) {
           response = await ConversationService.retryMessage({ conversationId, messageId: id });
         } else {
-          const pendingMessage = failedMessage as unknown as PendingMessage;
-          const payload = buildCreatePayload(pendingMessage);
-          response = await ConversationService.sendMessage(
-            conversationId,
-            payload,
-            getSendMessageConfig(pendingMessage),
-          );
+          response = await createMessage(failedMessage as unknown as PendingMessage);
         }
 
         const camelCaseMessage = transformMessage(response);
@@ -218,6 +221,7 @@ export const conversationActions = {
             meta: {
               error: errorMessage,
             },
+            mayHaveBeenSent: failedMessage.mayHaveBeenSent || hasTimedOut(error),
             status: MESSAGE_STATUS.FAILED,
           },
         });

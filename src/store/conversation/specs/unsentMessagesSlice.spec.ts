@@ -8,6 +8,8 @@ import conversationReducer, {
   removeUnsentMessage,
 } from '../conversationSlice';
 import unsentMessagesReducer, {
+  clearRecordingDraft,
+  saveRecordingDraft,
   failInterruptedMessages,
   restoreUnsentMessages,
 } from '../unsentMessagesSlice';
@@ -121,11 +123,30 @@ describe('unsent messages', () => {
     expect(state.unsentMessages.messages).toEqual({});
   });
 
+  it('include the recording that was in progress when the app closed', () => {
+    const draft = unsent({ status: MESSAGE_STATUS.PROGRESS });
+    const recording = run([addConversation(conversation()), saveRecordingDraft(draft)]);
+    expect(messageIds(recording)).toEqual([100, 101]);
+
+    const { recordingDraft, messages } = failInterruptedMessages(recording.unsentMessages);
+    expect(recordingDraft).toBeUndefined();
+    expect(messages['local-1']).toMatchObject({
+      status: MESSAGE_STATUS.FAILED,
+      mayHaveBeenSent: false,
+    });
+
+    const closed = run([clearRecordingDraft()], recording);
+    expect(failInterruptedMessages(closed.unsentMessages).messages).toEqual({});
+  });
+
   it('can be retried after the app closed during the upload', () => {
     const saved = failInterruptedMessages({
       messages: { 'local-1': unsent({ status: MESSAGE_STATUS.PROGRESS }) },
     });
-    expect(saved.messages['local-1'].status).toBe(MESSAGE_STATUS.FAILED);
+    expect(saved.messages['local-1']).toMatchObject({
+      status: MESSAGE_STATUS.FAILED,
+      mayHaveBeenSent: true,
+    });
 
     const stale = conversationReducer(
       conversationReducer(undefined, addConversation(conversation())),

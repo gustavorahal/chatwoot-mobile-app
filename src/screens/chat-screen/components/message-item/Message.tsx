@@ -40,8 +40,9 @@ import { CopyIcon, Trash, ReplyIcon, TranslateIcon } from '@/svg-icons';
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
 import { removeUnsentMessage } from '@/store/conversation/conversationSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
+import { isUnsentMessage } from '@/utils/messageUtils';
 import { MenuOption, MessageMenu } from '../message-menu';
-import { View, Text } from 'react-native';
+import { Alert, View, Text } from 'react-native';
 import { useContainerWidth } from '@/context';
 import { Avatar } from '@/components-next';
 import { useTargetMessageAnimation } from './useTargetMessageAnimation';
@@ -403,10 +404,10 @@ export const MessageComponent = (props: MessageComponentProps) => {
     }
   };
 
-  const handleDeleteMessage = async ({ id: messageId, echoId }: Message) => {
-    const isUnsent = typeof messageId === 'string' && messageId === echoId;
-    if (isUnsent) {
-      dispatch(removeUnsentMessage({ conversationId, id: messageId }));
+  const handleDeleteMessage = async (message: Message) => {
+    const messageId = message.id;
+    if (isUnsentMessage(message)) {
+      dispatch(removeUnsentMessage({ conversationId, id: String(messageId) }));
       showToast({ message: i18n.t('CONVERSATION.DELETE_MESSAGE_SUCCESS') });
       return;
     }
@@ -422,13 +423,28 @@ export const MessageComponent = (props: MessageComponentProps) => {
   // button is offered exactly where a public reply could still be composed.
   const canSendPublicReply = !!conversation?.canReply || isAWhatsAppChannel(inbox);
 
-  const handleRetryMessage = async () => {
-    hapticSelection?.();
+  const retryMessage = async () => {
     try {
       await dispatch(conversationActions.retryMessage(item)).unwrap();
     } catch {
       showToast({ message: i18n.t('CONVERSATION.RETRY_MESSAGE_ERROR') });
     }
+  };
+
+  const handleRetryMessage = () => {
+    hapticSelection?.();
+    if (!item.mayHaveBeenSent) {
+      retryMessage();
+      return;
+    }
+    Alert.alert(
+      i18n.t('CONVERSATION.RETRY_UNCONFIRMED.TITLE'),
+      i18n.t('CONVERSATION.RETRY_UNCONFIRMED.MESSAGE'),
+      [
+        { text: i18n.t('CONVERSATION.RETRY_UNCONFIRMED.CANCEL'), style: 'cancel' },
+        { text: i18n.t('CONVERSATION.RETRY_UNCONFIRMED.CONFIRM'), onPress: retryMessage },
+      ],
+    );
   };
 
   const handleTranslateMessage = async (messageId: number) => {

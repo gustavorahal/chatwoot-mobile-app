@@ -43,7 +43,9 @@ jest.mock('react-native-reanimated', () => {
     SlideOutDown: transition,
   };
 });
-jest.mock('@/theme/useTailwind', () => ({ useTailwind: () => ({ style: () => ({}) }) }));
+jest.mock('@/theme/useTailwind', () => ({
+  useTailwind: () => ({ style: () => ({}), color: () => '' }),
+}));
 jest.mock('@/context', () => ({
   useChatWindowContext: () => ({ setIsVoiceRecorderOpen: jest.fn() }),
   useContainerWidth: () => 400,
@@ -53,14 +55,17 @@ jest.mock('@/components-next', () => ({ Icon: () => null }));
 jest.mock('@/svg-icons', () => ({ SendIcon: () => null, Trash: () => null }));
 jest.mock('../../message-components', () => ({ PauseIcon: () => null, PlayIcon: () => null }));
 jest.mock('@/hooks', () => ({
-  useAppDispatch: () => jest.fn(),
+  useAppDispatch: () => mockDispatch,
   useAppSelector: () => mockIsInCall,
 }));
 jest.mock('@/store/call/callSelectors', () => ({}));
 jest.mock('@/store/conversation/audioPlayerSlice', () => ({
   setCurrentPlayingAudioSrc: jest.fn(),
 }));
-jest.mock('@/store/conversation/unsentMessagesSlice', () => ({ selectUnsentFilePaths: jest.fn() }));
+jest.mock('@/store/conversation/unsentMessagesSlice', () => ({
+  selectUnsentFilePaths: jest.fn(),
+  clearRecordingDraft: () => 'clearRecordingDraft',
+}));
 jest.mock('@/utils/toastUtils', () => ({ showToast: jest.fn() }));
 jest.mock('@/i18n', () => ({ t: (key: string) => key.split('.').pop() }));
 
@@ -73,6 +78,8 @@ const recording = {
   abandon: jest.fn(),
 };
 const onRecordingComplete = jest.fn();
+const onRecordingWorthKeeping = jest.fn();
+const mockDispatch = jest.fn();
 let options: Options;
 let changeAppState: (state: AppStateStatus) => void;
 
@@ -81,6 +88,7 @@ const element = (isPrivate = false) => (
     format="audio/ogg"
     isPrivate={isPrivate}
     onRecordingComplete={onRecordingComplete}
+    onRecordingWorthKeeping={onRecordingWorthKeeping}
     onRecordingAbandoned={jest.fn()}
   />
 );
@@ -196,6 +204,18 @@ describe('AudioRecorder', () => {
     await report('recording');
     await act(async () => button(tree, 'SEND').props.onPress());
     expect(onRecordingComplete).toHaveBeenCalledWith(file);
+  });
+
+  it('keeps a copy of the recording until it closes', async () => {
+    const file = { uri: 'file:///voice.ogg' } as Parameters<Options['onWorthKeeping']>[0];
+    await renderRecorder();
+    act(() => options.onWorthKeeping(file));
+    expect(onRecordingWorthKeeping).toHaveBeenCalledWith(file);
+
+    await report('paused');
+    expect(mockDispatch).not.toHaveBeenCalledWith('clearRecordingDraft');
+    await report('closed');
+    expect(mockDispatch).toHaveBeenCalledWith('clearRecordingDraft');
   });
 
   it('shows that the recording is a private note', async () => {

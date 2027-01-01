@@ -99,6 +99,19 @@ const showMicrophoneBlocked = () =>
     ],
   );
 
+const toAttachment = (path: string, format: RecordingFormat, fileSize?: number): AttachmentFile => {
+  const fileName = path.slice(path.lastIndexOf('/') + 1);
+  return {
+    uri: `file://${path}`,
+    originalPath: path,
+    type: format,
+    fileName,
+    name: fileName,
+    fileSize,
+    isVoiceMessage: true,
+  };
+};
+
 const describeRecording = async (
   path: string,
   format: RecordingFormat,
@@ -106,16 +119,7 @@ const describeRecording = async (
   const finalPath = format === 'audio/wav' ? toFilePath(await convertAacToWav(path)) : path;
   const { size } = await ReactNativeBlobUtil.fs.stat(finalPath);
   if (!Number(size)) throw new Error('The recording is empty');
-  const fileName = finalPath.slice(finalPath.lastIndexOf('/') + 1);
-  return {
-    uri: `file://${finalPath}`,
-    originalPath: finalPath,
-    type: format,
-    fileName,
-    name: fileName,
-    fileSize: Number(size),
-    isVoiceMessage: true,
-  };
+  return toAttachment(finalPath, format, Number(size));
 };
 
 type VoiceRecordingOptions = {
@@ -124,6 +128,8 @@ type VoiceRecordingOptions = {
   getPathsInUse: () => string[];
   onStatus: (status: RecordingStatus) => void;
   onPosition: (milliseconds: number) => void;
+  /** There is enough audio to keep if the app closes. Only for formats that survive that. */
+  onWorthKeeping: (file: AttachmentFile) => void;
   /** Something other than the user paused the recording. */
   onInterrupted: (reason: 'microphone' | 'limit') => void;
   /** The recording closed before the user sent or discarded it. */
@@ -138,6 +144,7 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
   let position = 0;
   let pauseAfterStart = false;
   let isInterrupted = false;
+  let isKept = false;
   let starting: Promise<void> = Promise.resolve();
   let closing: Promise<void> | undefined;
   // Pause and resume run one at a time, so fast taps cannot leave the screen and the recorder in
@@ -189,6 +196,10 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
       if (isClosed()) return;
       position = currentPosition;
       options.onPosition(position);
+      if (!isKept && path && position >= MIN_RECORDING_MS && Platform.OS === 'android') {
+        isKept = true;
+        options.onWorthKeeping(toAttachment(path, options.format));
+      }
       if (position >= MAX_RECORDING_MS) interrupt('limit');
     });
     const interruption = DeviceEventEmitter.addListener('rn-recordinterrupted', () =>
@@ -230,7 +241,10 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
       Sentry.captureException(error);
       if (isClosed()) return;
       close();
-      Alert.alert(i18n.t('CONVERSATION.VOICE_RECORDER.START_ERROR'));
+      const isMicrophoneInUse = error instanceof Error && error.message.includes('in use');
+      Alert.alert(
+        i18n.t(`CONVERSATION.VOICE_RECORDER.${isMicrophoneInUse ? 'IN_CALL' : 'START_ERROR'}`),
+      );
     });
   };
 

@@ -19,7 +19,10 @@ import {
 } from '@/store/call/callSelectors';
 import { setCurrentPlayingAudioSrc } from '@/store/conversation/audioPlayerSlice';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
-import { selectUnsentFilePaths } from '@/store/conversation/unsentMessagesSlice';
+import {
+  clearRecordingDraft,
+  selectUnsentFilePaths,
+} from '@/store/conversation/unsentMessagesSlice';
 import { showToast } from '@/utils/toastUtils';
 import {
   createVoiceRecording,
@@ -32,6 +35,7 @@ const KEEP_AWAKE_TAG = 'audio-recorder';
 
 type UseVoiceRecordingOptions = {
   format: RecordingFormat;
+  onWorthKeeping: (file: AttachmentFile) => void;
   onAbandoned: (file: AttachmentFile) => void;
   onClosed: () => void;
 };
@@ -59,7 +63,9 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
       getPathsInUse: () => selectUnsentFilePaths(store.getState()),
       onStatus: next => {
         setStatus(next);
-        if (next === 'closed') latest.current.onClosed();
+        if (next !== 'closed') return;
+        dispatch(clearRecordingDraft());
+        latest.current.onClosed();
       },
       onPosition: setPosition,
       onInterrupted: reason =>
@@ -70,6 +76,7 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
               : 'CONVERSATION.VOICE_RECORDER.INTERRUPTED',
           ),
         }),
+      onWorthKeeping: file => latest.current.onWorthKeeping(file),
       onAbandoned: file => latest.current.onAbandoned(file),
     });
     recording.current = opened;

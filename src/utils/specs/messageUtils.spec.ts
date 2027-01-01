@@ -116,6 +116,12 @@ describe('canRetryMessage', () => {
     expect(canRetryMessage(buildMessage({ createdAt: toUnix(twoDaysAgo) }))).toBe(false);
   });
 
+  it('allows retrying an old message that never left the app', () => {
+    const threeDaysAgo = toUnix(new Date(NOW.valueOf() - 3 * 24 * 60 * 60 * 1000));
+    const message = { id: 'local-1', echoId: 'local-1', createdAt: threeDaysAgo };
+    expect(canRetryMessage(buildMessage(message as unknown as Partial<Message>))).toBe(true);
+  });
+
   it('does not allow retrying a message without content or attachments', () => {
     expect(canRetryMessage(buildMessage({ content: '', attachments: [] }))).toBe(false);
   });

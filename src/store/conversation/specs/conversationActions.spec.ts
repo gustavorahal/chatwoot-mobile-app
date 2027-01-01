@@ -2,6 +2,9 @@ import { conversationActions } from '../conversationActions';
 import { ConversationService } from '../conversationService';
 import { MESSAGE_STATUS } from '@/constants';
 import type { Message } from '@/types';
+import { rebuildOggFile } from '@/utils/oggOpus';
+
+jest.mock('@/utils/oggOpus', () => ({ rebuildOggFile: jest.fn() }));
 
 jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
@@ -98,7 +101,7 @@ describe('conversationActions.retryMessage', () => {
     expect(ConversationService.sendMessage).toHaveBeenCalledWith(
       1,
       expect.objectContaining({ content: 'Hello', echo_id: 'abcd1234' }),
-      { headers: { 'Content-Type': 'application/json' } },
+      { headers: { 'Content-Type': 'application/json' }, timeout: 60000 },
     );
 
     const payloads = addOrUpdateMessagePayloads(dispatch);
@@ -121,5 +124,29 @@ describe('conversationActions.retryMessage', () => {
         meta: { error: 'Network unreachable' },
       }),
     );
+  });
+
+  it('remembers that a message without an answer may have been delivered', async () => {
+    (ConversationService.sendMessage as jest.Mock)
+      .mockRejectedValueOnce({ code: 'ECONNABORTED' })
+      .mockRejectedValueOnce({ code: 'ERR_NETWORK' });
+
+    const timedOut = addOrUpdateMessagePayloads(await runThunk(failedMessage()));
+    const offline = addOrUpdateMessagePayloads(await runThunk(failedMessage()));
+
+    expect(timedOut[1]).toMatchObject({ status: MESSAGE_STATUS.FAILED, mayHaveBeenSent: true });
+    expect(offline[1].mayHaveBeenSent).toBe(false);
+  });
+
+  it('prepares a voice recording for WhatsApp before sending it', async () => {
+    const file = {
+      uri: 'file:///voice.ogg',
+      type: 'audio/ogg',
+      fileName: 'voice.ogg',
+      isVoiceMessage: true,
+    };
+    await runThunk(failedMessage({ file } as unknown as Partial<Message>));
+    expect(rebuildOggFile).toHaveBeenCalledWith(file.uri);
+    expect(ConversationService.sendMessage).toHaveBeenCalledTimes(1);
   });
 });

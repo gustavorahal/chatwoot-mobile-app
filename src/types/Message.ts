@@ -117,6 +117,7 @@ export interface Message {
   id: number;
   // Only on messages written in this app
   accountId?: number;
+  mayHaveBeenSent?: boolean;
   attachments: ImageMetadata[];
   content: string;
   contentAttributes?: MessageContentAttributes | null;

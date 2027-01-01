@@ -91,6 +91,8 @@ import { ReplyEmailHead } from './ReplyEmailHead';
 import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSelectors';
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
+import { saveRecordingDraft } from '@/store/conversation/unsentMessagesSlice';
+import { createPendingMessage } from '@/utils/messageUtils';
 import type { RecordingFormat } from '../audio-recorder/voiceRecording';
 import { selectHasActiveCall, selectIsJoining } from '@/store/call/callSelectors';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
@@ -485,6 +487,10 @@ const BottomSheetContent = () => {
     sendMessage(getVoiceMessagePayload(audioFile));
   };
 
+  const onRecordingWorthKeeping = (audioFile: AttachmentFile) => {
+    dispatch(saveRecordingDraft(createPendingMessage(getVoiceMessagePayload(audioFile))));
+  };
+
   // The chat is already closed here, so the recording waits in it as an unsent message.
   const onRecordingAbandoned = (audioFile: AttachmentFile) => {
     dispatch(conversationActions.saveUnsentMessage(getVoiceMessagePayload(audioFile)));
@@ -783,6 +789,7 @@ const BottomSheetContent = () => {
             format={recordingFormat()}
             isPrivate={recordingContext.isPrivate}
             onRecordingComplete={onRecordingComplete}
+            onRecordingWorthKeeping={onRecordingWorthKeeping}
             onRecordingAbandoned={onRecordingAbandoned}
           />
         ) : null}

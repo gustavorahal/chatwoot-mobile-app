@@ -48,6 +48,8 @@ type AudioRecorderProps = {
   format: RecordingFormat;
   isPrivate: boolean;
   onRecordingComplete: (audioFile: AttachmentFile) => void;
+  /** The recording is long enough to recover if the app closes. */
+  onRecordingWorthKeeping: (audioFile: AttachmentFile) => void;
   /** The chat closed before the user sent or discarded the recording. */
   onRecordingAbandoned: (audioFile: AttachmentFile) => void;
 };
@@ -56,6 +58,7 @@ export const AudioRecorder = ({
   format,
   isPrivate,
   onRecordingComplete,
+  onRecordingWorthKeeping,
   onRecordingAbandoned,
 }: AudioRecorderProps) => {
   const tailwind = useTailwind();
@@ -64,13 +67,16 @@ export const AudioRecorder = ({
 
   const { status, position, recording } = useVoiceRecording({
     format,
+    onWorthKeeping: onRecordingWorthKeeping,
     onAbandoned: onRecordingAbandoned,
     onClosed: () => setIsVoiceRecorderOpen(false),
   });
 
   const isOpen = status === 'recording' || status === 'paused';
   const canSend = isOpen && position >= MIN_RECORDING_MS;
-  const color = isPrivate ? 'bg-amber-700' : 'bg-blue-800';
+  // The same colors as the private note bubble.
+  const ink = isPrivate ? 'text-amber-950' : 'text-whiteA-A12';
+  const iconColor = isPrivate ? tailwind.color('text-amber-950') : 'white';
 
   const deleteRecording = () => recording.current?.discard();
 
@@ -111,7 +117,7 @@ export const AudioRecorder = ({
       <Animated.View
         style={tailwind.style(
           'px-3 py-[7px] rounded-2xl min-h-9 flex flex-row items-center justify-between mx-1.5',
-          color,
+          isPrivate ? 'bg-amber-100' : 'bg-blue-800',
           `w-[${RecorderSegmentWidth}px]`,
         )}>
         <Pressable
@@ -124,22 +130,23 @@ export const AudioRecorder = ({
           )}
           hitSlop={12}>
           <Icon
-            icon={status === 'paused' ? <PlayIcon fill="white" /> : <PauseIcon fill="white" />}
+            icon={
+              status === 'paused' ? <PlayIcon fill={iconColor} /> : <PauseIcon fill={iconColor} />
+            }
           />
         </Pressable>
         {label ? (
           <Animated.Text
             numberOfLines={1}
             style={tailwind.style(
-              'flex-1 px-3 text-xs leading-[14px] font-inter-420-20 tracking-[0.32px] text-whiteA-A12',
+              'flex-1 px-3 text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]',
+              ink,
             )}>
             {label}
           </Animated.Text>
         ) : null}
         <Animated.Text
-          style={tailwind.style(
-            'text-xs leading-[14px] font-inter-420-20 tracking-[0.32px] text-whiteA-A12',
-          )}>
+          style={tailwind.style('text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]', ink)}>
           {millisecondsToTimeString(position)}
         </Animated.Text>
       </Animated.View>
@@ -152,7 +159,10 @@ export const AudioRecorder = ({
           canSend ? '' : 'opacity-40',
         )}>
         <Animated.View
-          style={tailwind.style('flex items-center justify-center h-7 w-7 rounded-full', color)}>
+          style={tailwind.style(
+            'flex items-center justify-center h-7 w-7 rounded-full',
+            isPrivate ? 'bg-amber-700' : 'bg-blue-800',
+          )}>
           <Icon icon={<SendIcon />} size={16} />
         </Animated.View>
       </Pressable>

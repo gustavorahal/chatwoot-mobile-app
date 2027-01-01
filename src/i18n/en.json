@@ -348,6 +348,12 @@
     "FAILED_TO_SEND": "Failed to send",
     "RETRY_MESSAGE": "Retry",
     "RETRY_MESSAGE_ERROR": "Failed to retry message",
+    "RETRY_UNCONFIRMED": {
+      "TITLE": "Send again?",
+      "MESSAGE": "This message may already have been delivered: the app lost contact while sending it. Check the conversation before you send it again.",
+      "CANCEL": "Cancel",
+      "CONFIRM": "Send again"
+    },
     "TRANSLATE_SUCCESS": "Message translated",
     "TRANSLATE_ERROR": "Failed to translate message",
     "VIEW_ORIGINAL": "View original",

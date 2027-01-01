@@ -57,6 +57,7 @@ const open = (overrides: Partial<Parameters<typeof createVoiceRecording>[0]> = {
     getPathsInUse: () => [],
     onStatus,
     onPosition: jest.fn(),
+    onWorthKeeping: jest.fn(),
     onInterrupted: jest.fn(),
     onAbandoned: jest.fn(),
     ...overrides,
@@ -208,6 +209,28 @@ describe('voice recording', () => {
       'CONVERSATION.VOICE_RECORDER.MICROPHONE_BLOCKED_TITLE',
       expect.anything(),
       expect.anything(),
+    );
+  });
+
+  it('explains that it cannot record during a phone call', async () => {
+    native.startRecorder.mockRejectedValueOnce(new Error('The microphone is in use.'));
+    const chat = open();
+    await flush();
+
+    expect(chat.status()).toBe('closed');
+    expect(Alert.alert).toHaveBeenCalledWith('CONVERSATION.VOICE_RECORDER.IN_CALL');
+  });
+
+  it('offers the file for recovery once, when there is enough audio', async () => {
+    const chat = open();
+    await flush();
+    tick(500);
+    expect(chat.onWorthKeeping).not.toHaveBeenCalled();
+    tick(1000);
+    tick(1500);
+    expect(chat.onWorthKeeping).toHaveBeenCalledTimes(1);
+    expect(chat.onWorthKeeping).toHaveBeenCalledWith(
+      expect.objectContaining({ originalPath: held!.path, isVoiceMessage: true }),
     );
   });
 
