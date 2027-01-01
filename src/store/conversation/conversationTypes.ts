@@ -28,6 +28,10 @@ export interface ConversationAPIResponse {
 export interface ConversationListResponse {
   meta: ConversationListMeta;
   conversations: Conversation[];
+  // Conversations open in a chat, which refreshes them itself
+  openIds?: number[];
+  // Conversations that a refresh no longer found
+  goneIds?: number[];
 }
 
 export interface ConversationResponse {
@@ -40,6 +44,8 @@ export interface ConversationPayload {
   assigneeType: AssigneeTypes;
   sortBy: SortTypes;
   inboxId?: number;
+  // Fetch every page up to this one and replace the list, instead of adding one page to it.
+  refresh?: boolean;
 }
 
 export interface ToggleConversationStatusPayload {
@@ -84,6 +90,7 @@ export interface ApiErrorResponse {
   errors: string[];
 }
 
+// Without beforeId and afterId, fetches the latest messages and updates the loaded ones.
 export interface MessagesPayload {
   conversationId: number;
   beforeId?: number | null;
@@ -97,6 +104,7 @@ export interface MessagesResponse {
   meta: ConversationMeta;
   messages: Message[];
   conversationId: number;
+  hasOlderMessages?: boolean;
 }
 
 export interface AttachmentFile {

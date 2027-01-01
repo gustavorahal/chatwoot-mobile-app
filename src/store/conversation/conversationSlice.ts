@@ -3,7 +3,7 @@ import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
 
-import { CONTENT_TYPES, MESSAGE_TYPES } from '@/constants';
+import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types/Message';
 import { PendingMessage } from './conversationTypes';
 
@@ -17,6 +17,10 @@ export interface ConversationState {
   isLoadingConversations: boolean;
   isLoadingMessages: boolean;
   isAllConversationsFetched: boolean;
+  // Absent until the first page loads, and in states saved by older versions
+  loadedPages?: number;
+  // Answers to older list requests, such as those of another filter, are ignored.
+  listRequestId?: string;
   isAllMessagesFetched: boolean;
   // Whether all messages newer than the loaded set are fetched. False only after
   // a search jump, which loads a window that may sit before the latest messages.
@@ -55,6 +59,24 @@ const isOutdatedConversationUpdate = (
     typeof incomingUpdatedAt === 'number' &&
     incomingUpdatedAt < existingUpdatedAt
   );
+};
+
+/** The socket can bring a message while a request is on its way. */
+const isOutdatedResponse = (existing: Conversation | undefined, incoming: Conversation) =>
+  isOutdatedConversationUpdate(existing, incoming) ||
+  (!!existing && incoming.lastActivityAt < existing.lastActivityAt);
+
+/** Takes the server's version of the loaded messages and adds the missing ones in order. */
+const mergeMessages = (held: Message[], fetched: Message[]) => {
+  const unseen = new Map(fetched.map(message => [message.id, message]));
+  const merged = held.map(message => {
+    const update = unseen.get(message.id);
+    unseen.delete(message.id);
+    const isBeingSent = message.status === MESSAGE_STATUS.PROGRESS;
+    return update && !isBeingSent ? update : message;
+  });
+  // Timestamps are in seconds, so the id breaks ties.
+  return [...unseen.values(), ...merged].sort((a, b) => a.createdAt - b.createdAt || a.id - b.id);
 };
 
 const shouldKeepLocalStatusMarker = (
@@ -174,6 +196,11 @@ const conversationSlice = createSlice({
       const pendingMessageIndex = findPendingMessageIndex(conversation, message);
       if (pendingMessageIndex !== -1) {
         conversation.messages[pendingMessageIndex] = message as Message;
+        // A refresh can bring a message before its sending is confirmed, which leaves two copies.
+        conversation.messages = conversation.messages.filter(
+          ({ id }, index) =>
+            index === pendingMessageIndex || (id !== message.id && id !== message.echoId),
+        );
       }
       // If the message is not present in the conversation, add it
       else {
@@ -203,16 +230,21 @@ const conversationSlice = createSlice({
   },
   extraReducers: builder => {
     builder
-      .addCase(conversationActions.fetchConversations.pending, state => {
+      .addCase(conversationActions.fetchConversations.pending, (state, { meta }) => {
         state.error = null;
+        state.listRequestId = meta.requestId;
         state.isLoadingConversations = true;
       })
-      .addCase(conversationActions.fetchConversations.fulfilled, (state, { payload }) => {
-        const { conversations, meta } = payload;
-        const conversationsToUpsert = conversations.filter(
-          conversation =>
-            !isOutdatedConversationUpdate(state.entities[conversation.id], conversation),
-        );
+      .addCase(conversationActions.fetchConversations.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return;
+        const { conversations, meta, openIds = [], goneIds = [] } = action.payload;
+        const { page, refresh } = action.meta.arg;
+        conversationAdapter.removeMany(state, goneIds);
+        const conversationsToUpsert = conversations.filter(conversation => {
+          const existing = state.entities[conversation.id];
+          const isOpen = !!existing && openIds.includes(conversation.id);
+          return !isOpen && !isOutdatedResponse(existing, conversation);
+        });
         conversationAdapter.upsertMany(
           state,
           conversationsToUpsert.map(conversation =>
@@ -220,10 +252,12 @@ const conversationSlice = createSlice({
           ),
         );
         state.isLoadingConversations = false;
-        state.isAllConversationsFetched = conversations.length < 20 || false;
+        state.isAllConversationsFetched = conversations.length < 20 * (refresh ? page : 1);
+        state.loadedPages = page;
         state.meta = meta;
       })
-      .addCase(conversationActions.fetchConversations.rejected, (state, { error }) => {
+      .addCase(conversationActions.fetchConversations.rejected, (state, { meta }) => {
+        if (state.listRequestId !== meta.requestId) return;
         state.isLoadingConversations = false;
       })
       .addCase(conversationActions.fetchConversation.pending, state => {
@@ -232,17 +266,21 @@ const conversationSlice = createSlice({
       })
       .addCase(conversationActions.fetchConversation.fulfilled, (state, { payload }) => {
         const { conversation } = payload;
-        if (isOutdatedConversationUpdate(state.entities[conversation.id], conversation)) {
-          state.isConversationFetching = false;
+        const existing = state.entities[conversation.id];
+        state.isConversationFetching = false;
+        if (isOutdatedResponse(existing, conversation)) {
           return;
         }
 
+        // The answer carries only the last message.
+        const messages = existing?.messages ?? conversation.messages;
         conversationAdapter.upsertOne(
           state,
-          preserveLocalStatus(state.entities[conversation.id], conversation),
+          preserveLocalStatus(existing, { ...conversation, messages }),
         );
-        state.isConversationFetching = false;
-        state.isAllMessagesFetched = false;
+        if (!existing) {
+          state.isAllMessagesFetched = false;
+        }
       })
       .addCase(conversationActions.fetchConversation.rejected, (state, action) => {
         // Ignore responses fenced during an account switch; a fresh fetch is already running.
@@ -252,11 +290,18 @@ const conversationSlice = createSlice({
         state.isConversationFetching = false;
         state.error = state.error || 'Unable to load conversation';
       })
-      .addCase(conversationActions.fetchPreviousMessages.pending, state => {
+      .addCase(conversationActions.fetchPreviousMessages.pending, (state, { meta }) => {
+        const { beforeId, afterId, resetMessages } = meta.arg;
         state.isLoadingMessages = true;
+        if (resetMessages) {
+          state.isAllNewerMessagesFetched = false;
+        } else if (beforeId == null && afterId == null) {
+          state.isAllNewerMessagesFetched = true;
+        }
       })
       .addCase(conversationActions.fetchPreviousMessages.fulfilled, (state, action) => {
-        const { messages, conversationId, meta: responseMeta } = action.payload;
+        const { messages, conversationId, meta: responseMeta, hasOlderMessages } = action.payload;
+        state.isLoadingMessages = false;
         if (!state.entities[conversationId]) {
           return;
         }
@@ -278,30 +323,16 @@ const conversationSlice = createSlice({
           conversation.messages.sort((a, b) => b.createdAt - a.createdAt);
           state.isAllNewerMessagesFetched = messages.length < 20;
         } else {
-          // Fetched calls can carry newer statuses.
-          const heldIndex = new Map(conversation.messages.map((m, index) => [m.id, index]));
-          const unseen: Message[] = [];
-          messages.forEach(message => {
-            const index = heldIndex.get(message.id);
-            if (index === undefined) {
-              unseen.push(message);
-            } else if (message.contentType === CONTENT_TYPES.VOICE_CALL) {
-              conversation.messages[index] = message;
-            }
-          });
-          conversation.messages.unshift(...unseen);
-          state.isAllMessagesFetched = messages.length < 20 || false;
-          // A first load (no beforeId) lands on the latest messages.
-          if (beforeId == null) {
-            state.isAllNewerMessagesFetched = true;
-          }
+          // A search opened meanwhile shows old messages, which these would not connect to.
+          if (beforeId == null && !state.isAllNewerMessagesFetched) return;
+          conversation.messages = mergeMessages(conversation.messages, messages);
+          state.isAllMessagesFetched = !(hasOlderMessages ?? messages.length >= 20);
         }
 
         conversation.meta = {
           ...conversation.meta,
           ...responseMeta,
         };
-        state.isLoadingMessages = false;
       })
       .addCase(conversationActions.fetchPreviousMessages.rejected, state => {
         state.isLoadingMessages = false;

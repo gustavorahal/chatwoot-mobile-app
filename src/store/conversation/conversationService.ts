@@ -45,6 +45,11 @@ import {
   transformConversationCustomAttributes,
 } from '@/utils/camelCaseKeys';
 import type { AxiosRequestConfig } from 'axios';
+import type { AccountScopedRequestConfig } from '@/services/APIService';
+
+// Without a limit, a request on a dead connection never ends and holds back the next refresh.
+// These requests run on their own, so a lost connection is reported once, by the list refresh.
+const SYNC_CONFIG: AccountScopedRequestConfig = { timeout: 20 * 1000, quietStatuses: [-1] };
 
 export class ConversationService {
   static async getConversations(payload: ConversationPayload): Promise<ConversationListResponse> {
@@ -59,6 +64,7 @@ export class ConversationService {
     };
     const response = await apiService.get<ConversationListAPIResponse>('conversations', {
       params,
+      ...SYNC_CONFIG,
     });
     const {
       data: { payload: conversations, meta },
@@ -73,6 +79,7 @@ export class ConversationService {
   static async fetchConversation(conversationId: number): Promise<ConversationResponse> {
     const response = await apiService.get<ConversationAPIResponse>(
       `conversations/${conversationId}`,
+      SYNC_CONFIG,
     );
 
     const { data: conversation } = response;
@@ -96,6 +103,7 @@ export class ConversationService {
       `conversations/${conversationId}/messages`,
       {
         params,
+        ...SYNC_CONFIG,
       },
     );
     const { meta, payload: messages } = response.data;

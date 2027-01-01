@@ -6,6 +6,7 @@ import {
 } from '@/store/conversation/conversationSlice';
 import { addContact, updateContact, updateContactsPresence } from '@/store/contact/contactSlice';
 import { setTypingUsers, removeTypingUser } from '@/store/conversation/conversationTypingSlice';
+import { catchUp } from '@/store/conversation/catchUp';
 import BaseActionCableConnector from './baseActionCableConnector';
 import { store } from '@/store';
 import { Contact, Conversation, Message, PresenceUpdateData, TypingData } from '@/types';
@@ -103,6 +104,10 @@ class ActionCableConnector extends BaseActionCableConnector {
       // 'conversation.mentioned': this.onConversationMentioned,
       // 'first.reply.created': this.onFirstReplyCreated,
     };
+  }
+
+  protected onEventsMissed(reason?: { hasNetworkChanged: boolean }) {
+    store.dispatch(catchUp(reason));
   }
 
   onMessageCreated = (data: Message) => {

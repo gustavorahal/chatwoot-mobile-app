@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, RefreshControl, StatusBar } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, RefreshControl, StatusBar } from 'react-native';
 import Animated, { LinearTransition, SharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SplitView } from '@/navigation/split/SplitView';
@@ -26,7 +26,6 @@ import { ActionTabs, NoNetworkBar } from '@/components-next';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
 
 import { EmptyStateIcon } from '@/svg-icons';
-import { SCREENS, LAST_ACTIVE_TIMESTAMP_KEY, LAST_ACTIVE_TIMESTAMP_THRESHOLD } from '@/constants';
 import {
   ConversationListStateProvider,
   useConversationListStateContext,
@@ -40,14 +39,13 @@ import {
   setBottomSheetState,
 } from '@/store/conversation/conversationHeaderSlice';
 import { resetActionState } from '@/store/conversation/conversationActionSlice';
-import { conversationActions } from '@/store/conversation/conversationActions';
 import {
   selectConversationsLoading,
   selectIsAllConversationsFetched,
   getFilteredConversations,
 } from '@/store/conversation/conversationSelectors';
-import { selectFilters, FilterState } from '@/store/conversation/conversationFilterSlice';
-import { ConversationPayload } from '@/store/conversation/conversationTypes';
+import { selectFilters } from '@/store/conversation/conversationFilterSlice';
+import { loadMoreConversations, refreshConversations } from '@/store/conversation/catchUp';
 import { clearAllConversations } from '@/store/conversation/conversationSlice';
 import { selectUserId, selectCurrentUserAccountId } from '@/store/auth/authSelectors';
 import { clearAllContacts } from '@/store/contact/contactSlice';
@@ -55,12 +53,7 @@ import { clearAssignableAgents } from '@/store/assignable-agent/assignableAgentS
 
 import i18n from '@/i18n';
 import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
-import { getCurrentRouteName } from '@/utils/navigationUtils';
 import { IOS_DESIGN, useTabBarHeight, useIsSplitLayout, useSideTabBarLayout } from '@/utils';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-// The screen list thats need to be checked for refreshing the conversations list
-const REFRESH_SCREEN_LIST = [SCREENS.CONVERSATION, SCREENS.INBOX, SCREENS.SETTINGS];
 
 const AnimatedFlashList = Animated.createAnimatedComponent(FlashList);
 
@@ -86,14 +79,11 @@ const ConversationList = ({
   const tailwind = useTailwind();
   const dispatch = useAppDispatch();
   const tabBarHeight = useTabBarHeight();
-  const [appState, setAppState] = useState(AppState.currentState);
 
   // This is used to prevent the infinite scrolling before the list is ready
   const [isFlashListReady, setFlashListReady] = useState(false);
   // This is used for pull to refresh
   const [isRefreshing, setIsRefreshing] = useState(false);
-  // This is used for pagination
-  const [pageNumber, setPageNumber] = useState(1);
   const userId = useAppSelector(selectUserId);
   const accountId = useAppSelector(selectCurrentUserAccountId);
 
@@ -125,26 +115,16 @@ const ConversationList = ({
     [allConversations, openedRowIndex],
   );
 
-  // Reset last active timestamp when the conversation screen is opened
+  // Saved conversations stay on screen while the first refresh runs. Those of another account or
+  // filter must not.
+  const isFirstFetch = useRef(true);
   useEffect(() => {
-    AsyncStorage.removeItem(LAST_ACTIVE_TIMESTAMP_KEY);
-  }, []);
-
-  // Fetch on mount and whenever the account or filters change (single effect so a
-  // switch that also resets filters doesn't fire two fetches).
-  useEffect(() => {
-    clearAndFetchConversations(filters);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountId, filters]);
-
-  const clearAndFetchConversations = useCallback(async (filters: FilterState) => {
-    setPageNumber(1);
-    await dispatch(clearAllConversations());
-    await dispatch(clearAllContacts());
-    await dispatch(clearAssignableAgents());
-    fetchConversations(filters);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!isFirstFetch.current) dispatch(clearAllConversations());
+    isFirstFetch.current = false;
+    dispatch(clearAllContacts());
+    dispatch(clearAssignableAgents());
+    dispatch(refreshConversations());
+  }, [accountId, filters, dispatch]);
 
   const ListFooterComponent = () => {
     if (isAllConversationsFetched || !isFlashListReady) return null;
@@ -156,75 +136,18 @@ const ConversationList = ({
     );
   };
 
-  const handleRefresh = useCallback(() => {
+  const handleRefresh = useCallback(async () => {
     setFlashListReady(false);
     setIsRefreshing(true);
-    clearAndFetchConversations(filters).finally(() => {
-      setIsRefreshing(false);
-    });
-  }, [clearAndFetchConversations, filters]);
-
-  const checkAppStateAndFetchConversations = useCallback(async () => {
-    const lastActiveTimestamp = await AsyncStorage.getItem(LAST_ACTIVE_TIMESTAMP_KEY);
-    if (lastActiveTimestamp) {
-      const currentTimestamp = Date.now();
-      const difference = currentTimestamp - parseInt(lastActiveTimestamp);
-      if (difference > LAST_ACTIVE_TIMESTAMP_THRESHOLD) {
-        clearAndFetchConversations(filters);
-      }
-    }
-  }, [clearAndFetchConversations, filters]);
-
-  // Update conversations when app comes to foreground from background
-  useEffect(() => {
-    const appStateListener = AppState.addEventListener('change', nextAppState => {
-      if (appState.match(/inactive|background/) && nextAppState === 'active') {
-        const routeName = getCurrentRouteName();
-        if (routeName && REFRESH_SCREEN_LIST.includes(routeName)) {
-          checkAppStateAndFetchConversations();
-        }
-      }
-
-      if (appState === 'active' && nextAppState.match(/inactive|background/)) {
-        // App is going to background
-        const currentTimestamp = Date.now();
-        AsyncStorage.setItem(LAST_ACTIVE_TIMESTAMP_KEY, currentTimestamp.toString());
-      }
-
-      setAppState(nextAppState);
-    });
-    return () => {
-      appStateListener?.remove();
-    };
-  }, [appState, checkAppStateAndFetchConversations, clearAndFetchConversations, filters]);
-
-  const fetchConversations = useCallback(
-    async (filters: FilterState, page: number = 1) => {
-      const conversationFilters = {
-        status: filters.status,
-        assigneeType: filters.assignee_type,
-        page: page,
-        sortBy: filters.sort_by,
-        inboxId: parseInt(filters.inbox_id),
-      } as ConversationPayload;
-
-      dispatch(conversationActions.fetchConversations(conversationFilters));
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  );
-
-  const onChangePageNumber = () => {
-    const nextPageNumber = pageNumber + 1;
-    setPageNumber(nextPageNumber);
-    fetchConversations(filters, nextPageNumber);
-  };
+    await dispatch(refreshConversations());
+    setIsRefreshing(false);
+  }, [dispatch]);
 
   const handleOnEndReached = () => {
     const shouldLoadMoreConversations =
       isFlashListReady && !isAllConversationsFetched && !isConversationsLoading;
     if (shouldLoadMoreConversations) {
-      onChangePageNumber();
+      dispatch(loadMoreConversations());
     }
   };
 
