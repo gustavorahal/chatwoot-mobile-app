@@ -196,7 +196,7 @@ const LoginScreen = () => {
                     tailwind.style(
                       'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
                       'py-2 px-3 rounded-xl text-gray-950 bg-blackA-A4',
-                      'h-10',
+                      'min-h-10',
                     ),
                   ]}
                   onBlur={onBlur}
@@ -236,7 +236,7 @@ const LoginScreen = () => {
                       tailwind.style(
                         'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
                         'py-2 pl-3 pr-10 rounded-xl text-gray-950 bg-blackA-A4',
-                        'h-10',
+                        'min-h-10',
                       ),
                     ]}
                     onBlur={onBlur}

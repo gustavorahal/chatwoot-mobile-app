@@ -39,7 +39,7 @@ export const SearchScopeTabs = ({ items, activeTabId, onTabPress }: SearchScopeT
             accessibilityState={{ selected: isActive }}
             style={({ pressed }) =>
               tailwind.style(
-                'h-8 px-3.5 rounded-full flex-row items-center justify-center',
+                'min-h-8 px-3.5 rounded-full flex-row items-center justify-center',
                 isActive ? 'bg-gray-950' : 'bg-gray-100',
                 pressed && 'opacity-70',
               )

@@ -31,7 +31,9 @@ const ErrorBadge = () => {
       style={tailwind.style(
         'h-[18px] w-[18px] rounded-full bg-ruby-800 items-center justify-center',
       )}>
-      <Text style={tailwind.style('text-xs leading-[14px] font-inter-semibold-20 text-white')}>
+      <Text
+        allowFontScaling={false}
+        style={tailwind.style('text-xs leading-[14px] font-inter-semibold-20 text-white')}>
         !
       </Text>
     </View>
@@ -156,7 +158,7 @@ const ListField = ({ attribute, value, error, onChange }: AttributeFieldProps) =
           {options.length > SEARCHABLE_OPTION_COUNT ? (
             <View
               style={tailwind.style(
-                'mx-4 mb-2 h-11 px-4 rounded-full bg-gray-100 flex-row items-center gap-2.5',
+                'mx-4 mb-2 min-h-11 px-4 rounded-full bg-gray-100 flex-row items-center gap-2.5',
               )}>
               <Icon icon={<SearchIcon stroke={tailwind.color('text-gray-700')} />} size={16} />
               <TextInput
@@ -180,7 +182,7 @@ const ListField = ({ attribute, value, error, onChange }: AttributeFieldProps) =
                 accessibilityState={{ checked: isSelected }}
                 style={({ pressed }) =>
                   tailwind.style(
-                    'h-[52px] px-6 flex-row items-center gap-4',
+                    'min-h-[52px] px-6 flex-row items-center gap-4',
                     pressed && 'bg-gray-100',
                   )
                 }>
@@ -210,7 +212,7 @@ const CheckboxField = ({ value, error, onChange }: AttributeFieldProps) => {
   return (
     <View
       style={tailwind.style(
-        'h-10 flex-row rounded-full border overflow-hidden',
+        'min-h-10 flex-row rounded-full border overflow-hidden',
         error ? 'border-ruby-800' : 'border-gray-500',
       )}>
       {[true, false].map(option => {

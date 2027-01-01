@@ -285,14 +285,14 @@ const MessageWrapper = ({
               {(IOS_DESIGN || !shouldGroupWithPrevious) && (
                 <View
                   style={tailwind.style(
-                    'h-[27px] pt-[11px] pb-0.5 flex flex-row items-baseline',
+                    'pt-3 flex flex-row items-baseline',
                     shouldShowSenderName ? 'justify-between' : 'justify-end',
                   )}>
                   {shouldShowSenderName ? (
                     <Text
                       numberOfLines={1}
                       style={tailwind.style(
-                        'flex-shrink text-xs font-inter-420-20 tracking-[0.32px] pr-10 opacity-85',
+                        'flex-shrink text-xs leading-[15px] font-inter-420-20 tracking-[0.32px] pr-10 opacity-85',
                         variantTextMap[variant],
                       )}>
                       {capitalizeWords(firstName(avatarInfo.name))}
@@ -301,7 +301,7 @@ const MessageWrapper = ({
                   <View style={tailwind.style('flex flex-row items-center')}>
                     <Text
                       style={tailwind.style(
-                        'text-xs font-inter-420-20 tracking-[0.32px] pr-1',
+                        'text-xs leading-[15px] font-inter-420-20 tracking-[0.32px] pr-1',
                         variantTextMap[variant],
                         orientation === ORIENTATION.LEFT ? 'opacity-85' : '',
                       )}>

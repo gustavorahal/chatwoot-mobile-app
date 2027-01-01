@@ -482,7 +482,7 @@ export const ChatHeader = ({
           {inboxName ? (
             <Animated.View
               style={tailwind.style(
-                'flex-shrink flex-row items-center gap-1.5 h-8 pl-2 pr-3 rounded-lg bg-white border border-gray-300',
+                'flex-shrink flex-row items-center gap-1.5 min-h-8 pl-2 pr-3 rounded-lg bg-white border border-gray-300',
               )}>
               {channelIcon ? <Icon icon={channelIcon} size={16} /> : null}
               <Animated.Text
@@ -503,7 +503,7 @@ export const ChatHeader = ({
                 hitSlop={4}
                 onPress={toggleSlaEventsSheet}
                 style={tailwind.style(
-                  'flex-row items-center gap-1.5 h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
+                  'flex-row items-center gap-1.5 min-h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
                 )}>
                 <Icon icon={<SLAIcon color={isSlaMissed ? '#E13D45' : '#858585'} />} size={16} />
                 {slaType ? (
@@ -522,7 +522,7 @@ export const ChatHeader = ({
                 hitSlop={4}
                 onPress={onToggleChatStatus}
                 style={tailwind.style(
-                  'flex-row items-center gap-1.5 h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
+                  'flex-row items-center gap-1.5 min-h-8 pl-[9px] pr-3 rounded-lg bg-gray-100',
                 )}>
                 <Icon icon={isOpen ? <StatusResolvedIcon /> : <StatusOpenIcon />} size={16} />
                 <Animated.Text

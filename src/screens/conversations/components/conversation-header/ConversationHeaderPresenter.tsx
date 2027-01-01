@@ -112,7 +112,7 @@ const LeftSlot = ({
   const selectStyle = useAnimatedStyle(() => ({ opacity: selectOpacity.value }));
 
   return (
-    <Animated.View style={tailwind.style('flex-1 h-6')}>
+    <Animated.View style={tailwind.style('flex-1 self-stretch min-h-6')}>
       <Animated.View
         style={[tailwind.style('absolute inset-0 flex-row items-center'), searchStyle]}
         pointerEvents={searchActive ? 'auto' : 'none'}>

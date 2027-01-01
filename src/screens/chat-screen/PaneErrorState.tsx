@@ -41,7 +41,7 @@ export const PaneErrorState = ({
             accessibilityRole="button"
             style={({ pressed }) =>
               tailwind.style(
-                'h-9 min-w-[88px] px-5 rounded-full items-center justify-center border border-blue-800 bg-blue-800',
+                'min-h-9 min-w-[88px] px-5 rounded-full items-center justify-center border border-blue-800 bg-blue-800',
                 pressed && 'opacity-80',
               )
             }>
@@ -54,7 +54,7 @@ export const PaneErrorState = ({
             accessibilityRole="button"
             style={({ pressed }) =>
               tailwind.style(
-                'h-9 min-w-[88px] px-5 rounded-full items-center justify-center border border-gray-300 bg-white',
+                'min-h-9 min-w-[88px] px-5 rounded-full items-center justify-center border border-gray-300 bg-white',
                 pressed && 'opacity-80',
               )
             }>

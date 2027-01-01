@@ -36,7 +36,7 @@ const ActionChip = ({ label }: { label: string }) => {
   return (
     <View
       style={tailwind.style(
-        'h-7 px-3 rounded-lg bg-white border border-blackA-A3 items-center justify-center',
+        'min-h-7 px-3 rounded-lg bg-white border border-blackA-A3 items-center justify-center',
       )}>
       <Animated.Text
         style={tailwind.style(

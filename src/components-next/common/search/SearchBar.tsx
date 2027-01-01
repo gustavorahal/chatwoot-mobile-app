@@ -35,7 +35,7 @@ export const SearchBar = (props: SearchBarProps) => {
   const SearchTextInput = TextInput;
 
   return (
-    <Animated.View exiting={exiting} style={tailwind.style('px-3 h-[36px] relative')}>
+    <Animated.View exiting={exiting} style={tailwind.style('px-3 relative')}>
       <Animated.View
         style={tailwind.style(
           'flex items-center justify-center absolute bg-transparent z-10 inset-y-0 left-0',
@@ -46,7 +46,7 @@ export const SearchBar = (props: SearchBarProps) => {
       <SearchTextInput
         style={[
           tailwind.style(
-            'h-9 px-8.5 py-[7px] bg-blackA-A3 text-black text-base font-inter-normal-20 leading-[19.5px] rounded-[11px]',
+            'min-h-9 px-8.5 py-[7px] bg-blackA-A3 text-black text-base font-inter-normal-20 leading-[19.5px] rounded-[11px]',
             isLoading ? 'px-8.5' : value && onClear ? 'pl-8.5 pr-10' : 'pl-8.5 pr-4',
           ),
         ]}

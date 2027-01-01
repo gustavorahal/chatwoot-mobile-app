@@ -17,7 +17,7 @@ const TemplateSearchBar = ({ value, onChangeText }: TemplateSearchBarProps) => {
     <View style={tailwind.style('px-3 pb-1')}>
       <View
         style={tailwind.style(
-          'h-9 flex-row items-center gap-[6px] px-[10px] rounded-[11px] bg-blackA-A3',
+          'min-h-9 flex-row items-center gap-[6px] px-[10px] rounded-[11px] bg-blackA-A3',
         )}>
         <Icon icon={<SearchIcon />} size={18} />
         <TextInput

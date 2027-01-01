@@ -55,7 +55,7 @@ export const MacroList = ({ macros, onSelect, onRun, runningId }: MacroListProps
                 accessibilityLabel={`${i18n.t('MACRO.ACTIONS.RUN')} ${macro.name}`}
                 style={({ pressed }) =>
                   tailwind.style(
-                    'h-8 min-w-[56px] px-3 ml-3 mr-2 rounded-full items-center justify-center bg-gray-100',
+                    'min-h-8 min-w-[56px] px-3 ml-3 mr-2 rounded-full items-center justify-center bg-gray-100',
                     pressed && 'opacity-70',
                   )
                 }>

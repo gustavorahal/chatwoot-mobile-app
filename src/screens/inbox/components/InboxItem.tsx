@@ -63,12 +63,12 @@ export const InboxItemComponent = (props: InboxItemProps) => {
         <AnimatedNativeView
           style={tailwind.style(
             'flex flex-row justify-between items-center',
-            iosText ? 'h-[22px]' : 'h-[24px]',
+            iosText ? 'min-h-[22px]' : 'min-h-[24px]',
           )}>
           <AnimatedNativeView
             style={tailwind.style(
               'flex flex-row flex-1 items-center gap-[5px] mr-2',
-              iosText ? 'h-[22px]' : 'h-[24px]',
+              iosText ? 'min-h-[22px]' : 'min-h-[24px]',
             )}>
             <Animated.Text
               numberOfLines={1}

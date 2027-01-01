@@ -68,8 +68,7 @@ export const ReplyWarning = (props: ReplyWarningProps) => {
   const linkText = replyWindowLinkText();
 
   return (
-    <Pressable
-      style={tailwind.style('flex flex-row items-center px-4 py-3 max-h-[64px] bg-ruby-700 -z-10')}>
+    <Pressable style={tailwind.style('flex flex-row items-center px-4 py-3 bg-ruby-700 -z-10')}>
       <Animated.View style={tailwind.style('flex-1')}>
         <Animated.Text
           style={tailwind.style(
