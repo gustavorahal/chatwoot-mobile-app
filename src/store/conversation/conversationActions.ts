@@ -32,6 +32,7 @@ import type {
   UpdateCustomAttributesResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
+import { difference, max, min, range, uniqBy } from 'lodash';
 import { MESSAGE_STATUS } from '@/constants';
 import type { Message } from '@/types';
 import {
@@ -47,6 +48,7 @@ import { Platform } from 'react-native';
 import type { AppThunk, RootState } from '@/store';
 import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
 import type { AccountScopedRequestConfig } from '@/services/APIService';
+import { openConversationIds } from './openChats';
 
 // Without a limit, a message on a dead connection stays in progress and cannot be retried.
 const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
@@ -84,12 +86,75 @@ const isBeingSent = (state: RootState, { conversationId, id }: Message) =>
 
 const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
 
+const refreshConversationList = async (
+  { page: lastPage, ...payload }: ConversationPayload,
+  getState: () => RootState,
+): Promise<ConversationListResponse> => {
+  const heldIds = getState().conversations.ids;
+  const pages = await Promise.all(
+    range(1, lastPage + 1).map(page => ConversationService.getConversations({ ...payload, page })),
+  );
+  const conversations = uniqBy(
+    pages.flatMap(page => page.conversations),
+    'id',
+  );
+  const openIds = openConversationIds();
+  const fetchedIds = conversations.map(({ id }) => id);
+  return {
+    conversations,
+    meta: pages[0].meta,
+    openIds,
+    goneIds: difference(heldIds, fetchedIds, openIds),
+  };
+};
+
+const LATEST_PAGE_SIZE = 20;
+const RANGE_PAGE_SIZE = 1000;
+
+/** Fetches the latest messages and everything from the oldest loaded one, so no hole is left. */
+const refreshMessages = async (
+  conversationId: number,
+  getState: () => RootState,
+): Promise<MessagesResponse> => {
+  const getHeld = () =>
+    (getState().conversations.entities[conversationId]?.messages ?? []).filter(
+      message => !isUnsentMessage(message),
+    );
+  const getIds = (messages: Message[]) => messages.map(({ id }) => id);
+
+  const heldBefore = new Set(getHeld());
+  const latest = await ConversationService.fetchPreviousMessages({ conversationId });
+  const messages = [...latest.messages];
+  const beforeId = min(getIds(latest.messages)) ?? 0;
+  let afterId = min(getIds(getHeld())) ?? beforeId;
+  while (afterId < beforeId) {
+    const older = await ConversationService.fetchPreviousMessages({
+      conversationId,
+      afterId,
+      beforeId,
+    });
+    messages.push(...older.messages);
+    if (older.messages.length < RANGE_PAGE_SIZE) break;
+    afterId = max(getIds(older.messages))! + 1;
+  }
+
+  // What the socket brought during the requests is newer than their answers.
+  const updatedMeanwhile = new Set(getIds(getHeld().filter(message => !heldBefore.has(message))));
+  return {
+    ...latest,
+    messages: messages.filter(({ id }) => !updatedMeanwhile.has(id)),
+    hasOlderMessages: latest.messages.length >= LATEST_PAGE_SIZE,
+  };
+};
+
 export const conversationActions = {
   fetchConversations: createAsyncThunk<ConversationListResponse, ConversationPayload>(
     'conversations/fetchConversations',
-    async (payload, { rejectWithValue }) => {
+    async ({ refresh, ...payload }, { getState, rejectWithValue }) => {
       try {
-        return await ConversationService.getConversations(payload);
+        if (refresh) return await refreshConversationList(payload, getState as () => RootState);
+        const response = await ConversationService.getConversations(payload);
+        return { ...response, openIds: openConversationIds() };
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {
@@ -115,8 +180,11 @@ export const conversationActions = {
   ),
   fetchPreviousMessages: createAsyncThunk<MessagesResponse, MessagesPayload>(
     'conversations/fetchPreviousMessages',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { getState, rejectWithValue }) => {
       try {
+        if (payload.beforeId == null && payload.afterId == null) {
+          return await refreshMessages(payload.conversationId, getState as () => RootState);
+        }
         return await ConversationService.fetchPreviousMessages(payload);
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;

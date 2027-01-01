@@ -1,7 +1,33 @@
-import conversationReducer, { addConversation, updateConversation } from '../conversationSlice';
+import conversationReducer, {
+  addConversation,
+  addOrUpdateMessage,
+  updateConversation,
+} from '../conversationSlice';
 import type { Message } from '@/types/Message';
 import { conversation } from './conversationMockData';
 import { conversationActions } from '../conversationActions';
+import type { ConversationListResponse, ConversationPayload } from '../conversationTypes';
+
+const INIT = { type: '@@INIT' };
+type State = ReturnType<typeof conversationReducer>;
+
+const listArg: ConversationPayload = {
+  status: 'open',
+  assigneeType: 'all',
+  page: 1,
+  sortBy: 'latest',
+};
+const requestList = (state: State, requestId = 'request-id', arg = listArg) =>
+  conversationReducer(state, conversationActions.fetchConversations.pending(requestId, arg));
+const receiveList = (state: State, response: Partial<ConversationListResponse>, arg = listArg) =>
+  conversationReducer(
+    requestList(state, 'request-id', arg),
+    conversationActions.fetchConversations.fulfilled(
+      { conversations: [], meta: {} as never, ...response },
+      'request-id',
+      arg,
+    ),
+  );
 
 describe('conversation reducer', () => {
   it('ignores outdated conversation updates', () => {
@@ -229,29 +255,111 @@ describe('conversation reducer', () => {
     };
 
     let state = conversationReducer(undefined, addConversation(initialConversation));
-    state = conversationReducer(
-      state,
-      conversationActions.fetchConversations.fulfilled(
-        {
-          conversations: [staleConversation],
-          meta: {
-            mineCount: 1,
-            unassignedCount: 1,
-            allCount: 1,
-          },
-        },
-        'request-id',
-        {
-          status: 'open',
-          assigneeType: 'all',
-          page: 1,
-          sortBy: 'latest',
-        },
-      ),
-    );
+    state = receiveList(state, { conversations: [staleConversation] });
 
     expect(state.entities[conversation.id]?.status).toBe('resolved');
     expect(state.entities[conversation.id]?.updatedAt).toBe(200);
+  });
+});
+
+describe('conversation list refresh', () => {
+  const held = (id: number, overrides = {}) => ({ ...conversation, id, ...overrides });
+  const withConversations = (...conversations: (typeof conversation)[]) =>
+    conversations.reduce(
+      (state, item) => conversationReducer(state, addConversation(item)),
+      conversationReducer(undefined, INIT),
+    );
+
+  it('keeps the list while it loads and when it fails', () => {
+    const before = withConversations(held(1), held(2));
+    const loading = requestList(before);
+    const failed = conversationReducer(
+      loading,
+      conversationActions.fetchConversations.rejected(new Error(), 'request-id', listArg),
+    );
+
+    expect(loading.ids).toEqual([1, 2]);
+    expect(failed.ids).toEqual([1, 2]);
+    expect(failed.isLoadingConversations).toBe(false);
+  });
+
+  it('removes the conversations that are gone', () => {
+    const state = receiveList(withConversations(held(1), held(2)), {
+      conversations: [held(1), held(3)],
+      goneIds: [2],
+    });
+
+    expect(state.ids).toEqual([1, 3]);
+  });
+
+  it('ignores the answer to an older request, such as that of another filter', () => {
+    let state = requestList(withConversations(held(1)), 'old');
+    state = requestList(state, 'new');
+    state = conversationReducer(
+      state,
+      conversationActions.fetchConversations.fulfilled(
+        { conversations: [held(9)], meta: {} as never, goneIds: [1] },
+        'old',
+        listArg,
+      ),
+    );
+
+    expect(state.ids).toEqual([1]);
+    expect(state.isLoadingConversations).toBe(true);
+  });
+
+  it('leaves an open chat alone, because the list carries only its last message', () => {
+    const messages = [{ id: 1 }, { id: 2 }] as Message[];
+    const state = receiveList(withConversations(held(1, { messages, unreadCount: 0 })), {
+      conversations: [held(1, { messages: [{ id: 2 }], unreadCount: 3 })],
+      openIds: [1],
+    });
+
+    expect(state.entities[1]).toMatchObject({ messages, unreadCount: 0 });
+  });
+
+  it('does not undo a message that the socket brought during the request', () => {
+    const state = receiveList(withConversations(held(1, { lastActivityAt: 20, canReply: true })), {
+      conversations: [held(1, { lastActivityAt: 10, canReply: false })],
+    });
+
+    expect(state.entities[1]).toMatchObject({ lastActivityAt: 20, canReply: true });
+  });
+});
+
+describe('fetchConversation', () => {
+  const fetchConversation = (state: State, fetched: typeof conversation) =>
+    conversationReducer(
+      state,
+      conversationActions.fetchConversation.fulfilled(
+        { conversation: fetched },
+        'request-id',
+        fetched.id,
+      ),
+    );
+
+  it('refreshes the attributes and keeps the loaded messages', () => {
+    const messages = [{ id: 1 }, { id: 2 }] as Message[];
+    const held = { ...conversation, messages, canReply: false };
+    let state = conversationReducer(undefined, addConversation(held));
+    state = { ...state, isAllMessagesFetched: true };
+    state = fetchConversation(state, {
+      ...conversation,
+      messages: [{ id: 2 }] as Message[],
+      canReply: true,
+      status: 'resolved',
+      labels: ['paid'],
+      unreadCount: 4,
+    });
+
+    expect(state.entities[conversation.id]).toMatchObject({
+      messages,
+      canReply: true,
+      status: 'resolved',
+      labels: ['paid'],
+      unreadCount: 4,
+    });
+    expect(state.isAllMessagesFetched).toBe(true);
   });
 });
 
@@ -275,14 +383,14 @@ describe('fetchPreviousMessages first load', () => {
     return state.entities[conversation.id]?.messages ?? [];
   };
 
-  it('prepends only unseen messages and keeps the held order', () => {
+  it('adds unseen messages in order and updates the held ones', () => {
     const messages = load(
       [message(3, 'held three'), message(4, 'held four')],
       [message(1, 'one'), message(3, 'fetched three')],
     );
 
     expect(messages.map(m => m.id)).toEqual([1, 3, 4]);
-    expect(messages[1].content).toBe('held three');
+    expect(messages[1].content).toBe('fetched three');
   });
 
   it('takes the fetched copy of a call message whose status moved on', () => {
@@ -292,5 +400,46 @@ describe('fetchPreviousMessages first load', () => {
     );
 
     expect(messages.map(m => m.content)).toEqual(['ended']);
+  });
+
+  it('keeps messages that are still being sent', () => {
+    const pending = { ...message(3, 'hi'), id: 'local', echoId: 'local', status: 'progress' };
+    const retried = { ...message(2, 'again'), status: 'progress' };
+    const messages = load([retried, pending] as unknown as Message[], [
+      message(2, 'failed'),
+      message(4, 'new'),
+    ]);
+
+    expect(messages.map(({ id }) => id)).toEqual([2, 'local', 4]);
+    expect(messages[0].content).toBe('again');
+  });
+
+  it('leaves one copy when the refresh brings a message before its sending is confirmed', () => {
+    const pending = { ...message(3, 'hi'), id: 'local', echoId: 'local' } as unknown as Message;
+    const sent = { ...message(3, 'hi'), conversationId: conversation.id };
+    let state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, messages: [pending, sent] }),
+    );
+    state = conversationReducer(state, addOrUpdateMessage({ ...sent, echoId: 'local' }));
+
+    expect(state.entities[conversation.id]?.messages.map(({ id }) => id)).toEqual([3]);
+  });
+
+  it('adds nothing to a search window that opened meanwhile', () => {
+    const arg = { conversationId: conversation.id };
+    const response = (messages: Message[]) => ({ ...arg, messages, meta: {} }) as never;
+    const search = { ...arg, beforeId: 6, resetMessages: true };
+    const { fetchPreviousMessages } = conversationActions;
+    const state = [
+      addConversation({ ...conversation, messages: [message(90, 'last')] }),
+      fetchPreviousMessages.pending('refresh', arg),
+      fetchPreviousMessages.pending('search', search),
+      fetchPreviousMessages.fulfilled(response([message(5, 'target')]), 'search', search),
+      fetchPreviousMessages.fulfilled(response([message(90, 'last')]), 'refresh', arg),
+    ].reduce<State | undefined>(conversationReducer, undefined);
+
+    expect(state?.entities[conversation.id]?.messages.map(({ id }) => id)).toEqual([5]);
+    expect(state?.isAllNewerMessagesFetched).toBe(false);
   });
 });

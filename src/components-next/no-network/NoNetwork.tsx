@@ -1,64 +1,34 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
-import { SafeAreaView, StatusBar, Animated, Easing } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import i18n from 'i18n';
+import i18n from '@/i18n';
+import { isOffline } from '@/utils/networkUtils';
+
+// Changing from Wi-Fi to mobile data drops the connection for a moment.
+const SHOW_DELAY_MS = 3000;
 
 export const NoNetworkBar = () => {
   const tailwind = useTailwind();
-  const animationConstants = useMemo(
-    () => ({
-      DURATION: 800,
-      TO_VALUE: 4,
-      INPUT_RANGE: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4],
-      OUTPUT_RANGE: [0, -15, 0, 15, 0, -15, 0, 15, 0],
-    }),
-    [],
-  );
+  const [isDisconnected, setDisconnected] = useState(false);
+  const [isVisible, setVisible] = useState(false);
 
-  const [connected, setConnected] = useState(true);
-  const animation = useRef(new Animated.Value(0)).current;
-
-  // Took Reference from https://egghead.io/lessons/react-create-a-button-shake-animation-in-react-native#/tab-code
-  const triggerAnimation = useCallback(() => {
-    animation.setValue(0);
-    Animated.timing(animation, {
-      duration: animationConstants.DURATION,
-      toValue: animationConstants.TO_VALUE,
-      useNativeDriver: true,
-      easing: Easing.bounce,
-    }).start();
-  }, [animation, animationConstants]);
+  useEffect(() => NetInfo.addEventListener(state => setDisconnected(isOffline(state))), []);
 
   useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener(state => {
-      const { isConnected } = state;
-      setConnected(isConnected ?? false);
-      if (isConnected) {
-        triggerAnimation();
-      }
-    });
+    if (!isDisconnected) return;
+    const timer = setTimeout(() => setVisible(true), SHOW_DELAY_MS);
     return () => {
-      unsubscribe();
+      clearTimeout(timer);
+      setVisible(false);
     };
-  }, [triggerAnimation]);
+  }, [isDisconnected]);
 
-  const interpolated = animation.interpolate({
-    inputRange: animationConstants.INPUT_RANGE,
-    outputRange: animationConstants.OUTPUT_RANGE,
-  });
-  const animationStyle = {
-    transform: [{ translateX: interpolated }],
-  };
-
-  return !connected ? (
-    <SafeAreaView style={tailwind.style('bg-red-900')}>
-      <StatusBar backgroundColor={tailwind.color('red-900')} />
-      <Animated.View style={[tailwind.style(' px-4 py-2'), animationStyle]}>
-        <Animated.Text style={[tailwind.style('text-white text-center text-sm'), animationStyle]}>
-          {i18n.t('ERRORS.OfFLINE')}
-        </Animated.Text>
-      </Animated.View>
-    </SafeAreaView>
+  return isVisible ? (
+    <View accessibilityLiveRegion="polite" style={tailwind.style('px-4 py-1 bg-amber-100')}>
+      <Text style={tailwind.style('text-cxs font-inter-420-20 text-center text-amber-950')}>
+        {i18n.t('ERRORS.OfFLINE')}
+      </Text>
+    </View>
   ) : null;
 };
