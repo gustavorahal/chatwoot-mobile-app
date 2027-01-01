@@ -16,7 +16,7 @@ import {
 import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 
 import { getUserPermissions } from '@/utils/permissionUtils';
-import { useSideTabBarLayout } from '@/utils';
+import { IOS_DESIGN, useSideTabBarLayout } from '@/utils';
 import { SideToolbarProvider } from '@/context';
 import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 
@@ -156,7 +156,8 @@ export const Tabs = () => {
     <SideToolbarProvider>
       <Tab.Navigator
         tabBar={CustomTabBar}
-        initialRouteName="Inbox"
+        initialRouteName={IOS_DESIGN ? 'Inbox' : 'Conversations'}
+        backBehavior="initialRoute"
         sceneContainerStyle={
           sideTabBar
             ? {
