@@ -113,6 +113,10 @@ export const takeNativeCallAction = (callSid?: string | null) =>
 export const cancelNativeCallNotification = (keepRinging: string[] = []) =>
   ChatwootCallsModule?.cancelCallNotification?.(keepRinging);
 
+// Android only. Keeps the notifications of ringing and ongoing calls.
+export const clearDeliveredNotifications = () =>
+  ChatwootCallsModule?.clearDeliveredNotifications?.();
+
 export const reportNativeCallState = (state: NativeCallState, callSid?: string | null) =>
   ChatwootCallsModule?.reportCallState?.(state, callSid ?? null);
 

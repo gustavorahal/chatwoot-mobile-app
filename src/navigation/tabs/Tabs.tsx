@@ -1,5 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { authActions } from '@/store/auth/authActions';
@@ -96,6 +97,15 @@ export const Tabs = () => {
 
   const initPushNotifications = useCallback(async () => {
     clearAllDeliveredNotifications();
+  }, []);
+
+  // Android keeps the app alive, so opening it is usually a resume and not a new start.
+  useEffect(() => {
+    if (IOS_DESIGN) return;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') clearAllDeliveredNotifications();
+    });
+    return () => subscription.remove();
   }, []);
 
   const initSentry = useCallback(async () => {
