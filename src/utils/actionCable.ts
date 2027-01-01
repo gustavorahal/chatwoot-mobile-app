@@ -356,6 +356,11 @@ export default {
     return currentConnector;
   },
 
+  disconnect() {
+    currentConnector?.disconnect();
+    currentConnector = null;
+  },
+
   ensureConnected() {
     currentConnector?.ensureConnected();
   },
