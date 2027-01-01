@@ -52,6 +52,10 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
     state => selectHasActiveCall(state) || selectHasIncomingCall(state) || selectIsJoining(state),
   );
 
+  const mustPause = !isFocused || isInCall;
+  const mustPauseRef = useRef(mustPause);
+  mustPauseRef.current = mustPause;
+
   const [status, setStatus] = useState<RecordingStatus>('starting');
   const [position, setPosition] = useState(0);
   const recording = useRef<VoiceRecording | null>(null);
@@ -61,6 +65,7 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
     const opened = createVoiceRecording({
       format: latest.current.format,
       getPathsInUse: () => selectUnsentFilePaths(store.getState()),
+      mustPause: () => mustPauseRef.current || AppState.currentState !== 'active',
       onStatus: next => {
         setStatus(next);
         if (next !== 'closed') return;
@@ -95,8 +100,8 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
   }, []);
 
   useEffect(() => {
-    if (!isFocused || isInCall) recording.current?.pause();
-  }, [isFocused, isInCall]);
+    if (mustPause) recording.current?.pause();
+  }, [mustPause]);
 
   // The phone must not lock itself in the middle of a sentence.
   useEffect(() => {

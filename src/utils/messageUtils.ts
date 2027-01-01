@@ -13,16 +13,21 @@ export const getUuid = () =>
     return v.toString(16);
   });
 
+const getAttachmentType = (mimeType?: string) => {
+  const kind = mimeType?.split('/')[0];
+  const { IMAGE, AUDIO, VIDEO, FILE } = ATTACHMENT_TYPES;
+  return [IMAGE, AUDIO, VIDEO].find(type => type === kind) ?? FILE;
+};
+
 export const createPendingMessage = (data: SendMessagePayload): PendingMessage => {
   const timestamp = Math.floor(new Date().getTime() / 1000);
   const tempMessageId = getUuid();
 
   const { message, file, sender } = data;
-  // With its type and location, a recording that fails to send can still be played.
-  const playableSource = file?.isVoiceMessage
-    ? { fileType: ATTACHMENT_TYPES.AUDIO, dataUrl: file.uri }
-    : {};
-  const tempAttachments = [{ id: tempMessageId, ...playableSource }];
+  // With its type and location, a file that fails to send can still be seen or played.
+  const tempAttachments = file && [
+    { id: tempMessageId, fileType: getAttachmentType(file.type), dataUrl: file.uri },
+  ];
   const pendingMessage = {
     ...data,
     content: message || null,
@@ -31,7 +36,7 @@ export const createPendingMessage = (data: SendMessagePayload): PendingMessage =
     status: MESSAGE_STATUS.PROGRESS,
     createdAt: timestamp,
     messageType: MESSAGE_TYPES.OUTGOING,
-    attachments: file ? tempAttachments : null,
+    attachments: tempAttachments ?? null,
     // The sender in the payload has no type, so the message cannot be attributed to the current
     // user once it leaves the progress state. Stamp it here so a failed message stays on the right.
     senderId: sender?.id,
@@ -75,7 +80,10 @@ export const canRetryMessage = (message: Message, canSendPublicReply = true): bo
 };
 
 /** The app created the message and the server has not confirmed it. */
-export const isUnsentMessage = ({ id, echoId }: Pick<Message, 'id' | 'echoId'>): boolean =>
+export const isUnsentMessage = ({
+  id,
+  echoId,
+}: Pick<Message | PendingMessage, 'id' | 'echoId'>): boolean =>
   typeof id === 'string' && id === echoId;
 
 export const buildCreatePayload = (data: PendingMessage): MessageBuilderPayload => {

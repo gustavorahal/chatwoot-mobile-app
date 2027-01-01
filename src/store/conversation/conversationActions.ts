@@ -38,6 +38,7 @@ import {
   buildCreatePayload,
   createPendingMessage,
   hasMessageFailedWithExternalError,
+  isUnsentMessage,
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { rebuildOggFile } from '@/utils/oggOpus';
@@ -70,6 +71,14 @@ const createMessage = async (pendingMessage: PendingMessage) => {
     getSendMessageConfig(pendingMessage),
   );
 };
+
+/** The server can confirm a message over the socket while its own answer gets lost. */
+const isConfirmed = (state: RootState, message: PendingMessage | Message) =>
+  isUnsentMessage(message) && !state.unsentMessages.messages[message.id];
+
+const isBeingSent = (state: RootState, { conversationId, id }: Message) =>
+  state.conversations.entities[conversationId]?.messages.find(message => message.id === id)
+    ?.status === MESSAGE_STATUS.PROGRESS;
 
 const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
 
@@ -148,17 +157,19 @@ export const conversationActions = {
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         const errorMessage = response?.data?.errors?.[0];
-        dispatch({
-          type: 'conversation/addOrUpdateMessage',
-          payload: {
-            ...pendingMessage,
-            meta: {
-              error: errorMessage,
+        if (!isConfirmed(getState() as RootState, pendingMessage)) {
+          dispatch({
+            type: 'conversation/addOrUpdateMessage',
+            payload: {
+              ...pendingMessage,
+              meta: {
+                error: errorMessage,
+              },
+              mayHaveBeenSent: hasTimedOut(error),
+              status: MESSAGE_STATUS.FAILED,
             },
-            mayHaveBeenSent: hasTimedOut(error),
-            status: MESSAGE_STATUS.FAILED,
-          },
-        });
+          });
+        }
         if (!response) {
           throw error;
         }
@@ -179,7 +190,7 @@ export const conversationActions = {
     },
   retryMessage: createAsyncThunk<SendMessageAPIResponse, Message>(
     'conversations/retryMessage',
-    async (failedMessage, { dispatch, rejectWithValue }) => {
+    async (failedMessage, { dispatch, getState, rejectWithValue }) => {
       const { conversationId, id } = failedMessage;
 
       try {
@@ -214,23 +225,27 @@ export const conversationActions = {
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         const errorMessage = response?.data?.errors?.[0];
-        dispatch({
-          type: 'conversation/addOrUpdateMessage',
-          payload: {
-            ...failedMessage,
-            meta: {
-              error: errorMessage,
+        if (!isConfirmed(getState() as RootState, failedMessage)) {
+          dispatch({
+            type: 'conversation/addOrUpdateMessage',
+            payload: {
+              ...failedMessage,
+              meta: {
+                error: errorMessage,
+              },
+              mayHaveBeenSent: failedMessage.mayHaveBeenSent || hasTimedOut(error),
+              status: MESSAGE_STATUS.FAILED,
             },
-            mayHaveBeenSent: failedMessage.mayHaveBeenSent || hasTimedOut(error),
-            status: MESSAGE_STATUS.FAILED,
-          },
-        });
+          });
+        }
         if (!response) {
           throw error;
         }
         return rejectWithValue(response.data);
       }
     },
+    // A second tap must not send the message twice.
+    { condition: (message, { getState }) => !isBeingSent(getState() as RootState, message) },
   ),
   toggleConversationStatus: createAsyncThunk<
     ToggleConversationStatusResponse,

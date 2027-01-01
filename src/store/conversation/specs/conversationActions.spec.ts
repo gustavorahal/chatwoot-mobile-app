@@ -21,10 +21,15 @@ jest.mock('../conversationService', () => ({
   },
 }));
 
-const runThunk = async (message: Message) => {
+const stateWith = ({ stored, unsent = true }: { stored: Message; unsent?: boolean }) => ({
+  conversations: { entities: { [stored.conversationId]: { messages: [stored] } } },
+  unsentMessages: { messages: unsent ? { [stored.id]: stored } : {} },
+});
+
+const runThunk = async (message: Message, state = stateWith({ stored: message })) => {
   const dispatch = jest.fn();
   const thunk = conversationActions.retryMessage(message);
-  await thunk(dispatch, () => ({}), undefined);
+  await thunk(dispatch, () => state, undefined);
   return dispatch;
 };
 
@@ -136,6 +141,25 @@ describe('conversationActions.retryMessage', () => {
 
     expect(timedOut[1]).toMatchObject({ status: MESSAGE_STATUS.FAILED, mayHaveBeenSent: true });
     expect(offline[1].mayHaveBeenSent).toBe(false);
+  });
+
+  it('does not send again a message that is already being sent', async () => {
+    const message = failedMessage();
+    const stored = { ...message, status: MESSAGE_STATUS.PROGRESS } as Message;
+
+    await runThunk(message, stateWith({ stored }));
+
+    expect(ConversationService.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a message that the server confirmed over the socket', async () => {
+    (ConversationService.sendMessage as jest.Mock).mockRejectedValueOnce({ code: 'ERR_NETWORK' });
+    const message = failedMessage({ id: 'abcd1234' } as unknown as Partial<Message>);
+
+    const dispatch = await runThunk(message, stateWith({ stored: message, unsent: false }));
+
+    const payloads = addOrUpdateMessagePayloads(dispatch);
+    expect(payloads.map(({ status }) => status)).toEqual([MESSAGE_STATUS.PROGRESS]);
   });
 
   it('prepares a voice recording for WhatsApp before sending it', async () => {

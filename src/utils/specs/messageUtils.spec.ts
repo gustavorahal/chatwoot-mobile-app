@@ -54,6 +54,15 @@ describe('voice messages', () => {
     ]);
   });
 
+  it.each([
+    ['image/jpeg', 'image'],
+    ['video/mp4', 'video'],
+    ['application/pdf', 'file'],
+    ['', 'file'],
+  ])('and other files keep their type: %s', (type, fileType) => {
+    expect(pendingWith({ type }).attachments).toEqual([expect.objectContaining({ fileType })]);
+  });
+
   it('are marked for the server, unlike other files', () => {
     const append = jest.spyOn(FormData.prototype, 'append');
     buildCreatePayload(pendingWith({}));

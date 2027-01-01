@@ -81,12 +81,16 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       if (playBackData) {
         currentPosition.value = playBackData.currentPosition;
         totalDuration.value = playBackData.duration;
-        if (playBackData.currentPosition === playBackData.duration) {
-          currentPosition.value = 0;
-          totalDuration.value = 0;
-          setAudioPlaying(false);
-          dispatch(setCurrentPlayingAudioSrc(''));
-        }
+      }
+      // Without data, something else stopped the player, such as a voice recording.
+      const hasEnded = playBackData
+        ? playBackData.currentPosition === playBackData.duration
+        : status === AudioStatus.STOPPED;
+      if (hasEnded) {
+        currentPosition.value = 0;
+        totalDuration.value = 0;
+        setAudioPlaying(false);
+        dispatch(setCurrentPlayingAudioSrc(''));
       }
     },
     [currentPosition, totalDuration, dispatch],

@@ -55,6 +55,7 @@ const open = (overrides: Partial<Parameters<typeof createVoiceRecording>[0]> = {
   const options = {
     format: 'audio/ogg' as const,
     getPathsInUse: () => [],
+    mustPause: () => false,
     onStatus,
     onPosition: jest.fn(),
     onWorthKeeping: jest.fn(),
@@ -128,7 +129,7 @@ describe('voice recording', () => {
     const sent = await second.recording.finish();
 
     expect(secondPath).not.toBe(firstPath);
-    expect(sent.originalPath).toBe(secondPath);
+    expect(sent?.originalPath).toBe(secondPath);
     expect(first.status()).toBe('closed');
     expect(first.onAbandoned).toHaveBeenCalledWith(
       expect.objectContaining({ originalPath: firstPath }),
@@ -195,6 +196,60 @@ describe('voice recording', () => {
 
     await expect(chat.recording.finish()).rejects.toThrow('empty');
     expect(held).toBeNull();
+  });
+
+  it('sends once when the send button is tapped twice', async () => {
+    const chat = open();
+    await flush();
+
+    const files = await Promise.all([chat.recording.finish(), chat.recording.finish()]);
+
+    expect(files.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('does not delete a recording that is being sent', async () => {
+    const chat = open();
+    await flush();
+
+    await Promise.all([chat.recording.finish(), chat.recording.discard()]);
+
+    expect(fs.unlink).not.toHaveBeenCalled();
+  });
+
+  it('pauses right after starting when it would only record silence', async () => {
+    const chat = open({ mustPause: () => true });
+    await flush();
+
+    expect(chat.status()).toBe('paused');
+    expect(held!.paused).toBe(true);
+  });
+
+  it('pauses when a call takes the microphone while the recorder is starting', async () => {
+    native.startRecorder.mockImplementationOnce(async (path: string) => {
+      held = { path, paused: false };
+      DeviceEventEmitter.emit('rn-recordinterrupted');
+      return `file:///${path}`;
+    });
+    const chat = open();
+    await flush();
+
+    expect(chat.status()).toBe('paused');
+    expect(chat.onInterrupted).toHaveBeenCalledWith('microphone');
+  });
+
+  it('keeps what was recorded when the recorder fails to pause', async () => {
+    const chat = open();
+    await flush();
+    const { path } = held!;
+    tick(5000);
+    native.pauseRecorder.mockRejectedValueOnce(new Error('pause failed'));
+
+    await chat.recording.pause();
+    await flush();
+
+    expect(held).toBeNull();
+    expect(chat.status()).toBe('closed');
+    expect(chat.onAbandoned).toHaveBeenCalledWith(expect.objectContaining({ originalPath: path }));
   });
 
   it('closes and explains when the microphone is not allowed', async () => {

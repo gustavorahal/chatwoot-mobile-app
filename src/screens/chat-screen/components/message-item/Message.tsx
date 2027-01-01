@@ -426,7 +426,9 @@ export const MessageComponent = (props: MessageComponentProps) => {
   const retryMessage = async () => {
     try {
       await dispatch(conversationActions.retryMessage(item)).unwrap();
-    } catch {
+    } catch (error) {
+      const isAlreadySending = (error as Error)?.name === 'ConditionError';
+      if (isAlreadySending) return;
       showToast({ message: i18n.t('CONVERSATION.RETRY_MESSAGE_ERROR') });
     }
   };

@@ -126,6 +126,8 @@ type VoiceRecordingOptions = {
   format: RecordingFormat;
   /** Recordings of unsent messages, which must stay on disk. */
   getPathsInUse: () => string[];
+  /** Whether recording now would only produce silence, for example with the app in the background. */
+  mustPause: () => boolean;
   onStatus: (status: RecordingStatus) => void;
   onPosition: (milliseconds: number) => void;
   /** There is enough audio to keep if the app closes. Only for formats that survive that. */
@@ -142,7 +144,6 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
   let status: RecordingStatus = 'starting';
   let path: string | undefined;
   let position = 0;
-  let pauseAfterStart = false;
   let isInterrupted = false;
   let isKept = false;
   let starting: Promise<void> = Promise.resolve();
@@ -159,14 +160,17 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
   const isClosed = () => status === 'closed';
 
   const pause = () => {
-    if (status === 'starting') pauseAfterStart = true;
     queue = queue
       .then(async () => {
         if (status !== 'recording') return;
         await player.pauseRecorder();
         if (!isClosed()) setStatus('paused');
       })
-      .catch(Sentry.captureException);
+      .catch(error => {
+        // The recorder broke, so nothing more can be recorded. Keep what there is.
+        Sentry.captureException(error);
+        abandon();
+      });
     return queue;
   };
 
@@ -184,8 +188,10 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
   };
 
   const interrupt = (reason: 'microphone' | 'limit') => {
-    if (status !== 'recording' || isInterrupted) return;
+    if (isClosed() || status === 'paused' || isInterrupted) return;
     isInterrupted = true;
+    // While starting, the pause waits for the recorder to be ready.
+    if (status === 'starting') return;
     options.onInterrupted(reason);
     pause();
   };
@@ -225,15 +231,14 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
     await stopPlayer().catch(() => {});
     const requestedPath = await preparePath(options.format, options.getPathsInUse());
     if (isClosed()) return;
-    // The permission dialog also sends the app to the background.
-    pauseAfterStart = false;
     listen();
     const uri = await player.startRecorder(requestedPath, getRecorderSettings(options.format));
     if (!uri?.startsWith('file:')) throw new Error(`The recorder did not start: ${uri}`);
     path = toFilePath(uri);
     if (isClosed()) return;
     setStatus('recording');
-    if (pauseAfterStart) await pause();
+    if (isInterrupted) options.onInterrupted('microphone');
+    if (isInterrupted || options.mustPause()) await pause();
   };
 
   const start = () => {
@@ -263,13 +268,16 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
     return closing;
   };
 
+  /** Returns nothing when the recording is already closing, so a double tap cannot send it twice. */
   const finish = async () => {
+    if (closing) return undefined;
     await close();
     if (!path) throw new Error('Nothing was recorded');
     return describeRecording(path, options.format);
   };
 
   const discard = async () => {
+    if (closing) return closing;
     await close();
     if (path) await deleteFile(path);
   };
@@ -279,7 +287,8 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
     const isWorthKeeping = position >= MIN_RECORDING_MS;
     if (!isWorthKeeping) return discard();
     try {
-      options.onAbandoned(await finish());
+      const file = await finish();
+      if (file) options.onAbandoned(file);
     } catch (error) {
       Sentry.captureException(error);
     }

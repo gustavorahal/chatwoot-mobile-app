@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
-index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833bbb5d2aa3 100644
+index aafe3e273778fceacc947a69a442b18ce698402c..52f4fa57d289d8743c5f3f7ceb62a8c50e6a098b 100644
 --- a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
 +++ b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
 @@ -1,7 +1,12 @@
@@ -72,15 +72,18 @@ index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833b
  
              val systemTime = SystemClock.elapsedRealtime()
              recorderRunnable = object : Runnable {
-@@ -137,6 +148,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -135,8 +146,10 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             (recorderRunnable as Runnable).run()
+             promise.resolve("file:///$audioFileURL")
          } catch (e: Exception) {
++            unwatchInterruptions(newMediaRecorder)
              newMediaRecorder.release()
              mediaRecorder = null
 +            abandonAudioFocus()
  
              Log.e(tag, "Exception: ", e)
              promise.reject("startRecord", e.message)
-@@ -150,7 +162,14 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -150,12 +163,20 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
              return
          }
  
@@ -95,7 +98,13 @@ index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833b
              mediaRecorder!!.resume()
              totalPausedRecordTime += SystemClock.elapsedRealtime() - pausedRecordTime;
              recorderRunnable?.let { recordHandler!!.postDelayed(it, subsDurationMillis.toLong()) }
-@@ -172,6 +191,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             promise.resolve("Recorder resumed.")
+         } catch (e: Exception) {
++            abandonAudioFocus()
+             Log.e(tag, "Recorder resume: " + e.message)
+             promise.reject("resumeRecorder", e.message)
+         }
+@@ -172,6 +193,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
              mediaRecorder!!.pause()
              pausedRecordTime = SystemClock.elapsedRealtime();
              recorderRunnable?.let { recordHandler!!.removeCallbacks(it) };
@@ -103,7 +112,7 @@ index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833b
              promise.resolve("Recorder paused.")
          } catch (e: Exception) {
              Log.e(tag, "pauseRecorder exception: " + e.message)
-@@ -190,17 +210,68 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -190,17 +212,70 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
              return
          }
  
@@ -137,6 +146,8 @@ index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833b
 +        }
 +        recorder.registerAudioRecordingCallback({ recordHandler!!.post(it) }, callback)
 +        recordingCallback = callback
++        // The microphone may have been taken before the callback was registered.
++        if (recorder.activeRecordingConfiguration?.isClientSilenced == true) sendEvent(reactContext, "rn-recordinterrupted", null)
 +    }
 +
 +    private fun unwatchInterruptions(recorder: MediaRecorder) {
@@ -175,7 +186,7 @@ index aafe3e273778fceacc947a69a442b18ce698402c..632ceeb792682f09c254ba0215e7833b
      @ReactMethod
      fun setVolume(volume: Double, promise: Promise) {
          if (mediaPlayer == null) {
-@@ -252,7 +323,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -252,7 +327,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
                          val key = iterator.nextKey()
                          headers.put(key, httpHeaders.getString(key))
                      }

@@ -493,7 +493,9 @@ const BottomSheetContent = () => {
 
   // The chat is already closed here, so the recording waits in it as an unsent message.
   const onRecordingAbandoned = (audioFile: AttachmentFile) => {
-    dispatch(conversationActions.saveUnsentMessage(getVoiceMessagePayload(audioFile)));
+    // By now the quoted message can belong to the chat that opened over this one.
+    const payload = { ...getVoiceMessagePayload(audioFile), contentAttributes: undefined };
+    dispatch(conversationActions.saveUnsentMessage(payload));
     showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.SAVED_UNSENT') });
   };
 
