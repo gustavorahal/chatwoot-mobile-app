@@ -198,7 +198,7 @@
     "SEE_ON_MAP": "Ver no mapa",
     "UNASSIGNED_OPTION": "Nenhum",
     "UNDEFINED_VARIABLES": "Sua mensagem tem %{count} variável(is) sem valor: %{variables}. Confira e tente de novo com variáveis válidas.",
-    "TYPE_MESSAGE": "Digite a mensagem",
+    "TYPE_MESSAGE": "Mensagem",
     "EXPAND_REPLY": "Expandir resposta",
     "COMPOSE": {
       "REPLY": "Responder",
