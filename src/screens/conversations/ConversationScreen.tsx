@@ -22,7 +22,7 @@ import {
   AssigneeTypeFilters,
 } from './components';
 
-import { ActionTabs } from '@/components-next';
+import { ActionTabs, NoNetworkBar } from '@/components-next';
 import { Sheet } from '@/components-next/common/sheet/Sheet';
 
 import { EmptyStateIcon } from '@/svg-icons';
@@ -391,11 +391,13 @@ const ConversationScreen = () => {
                 onHeightChange={setHeaderHeight}
                 insetSides={!isSplit}>
                 <ConversationHeader />
+                <NoNetworkBar />
               </ScrollEdgeHeader>
             </>
           ) : (
             <>
               <ConversationHeader />
+              <NoNetworkBar />
               <Animated.View
                 style={tailwind.style('flex-1')}
                 layout={LinearTransition.springify().damping(22).stiffness(180)}>

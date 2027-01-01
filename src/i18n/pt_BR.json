@@ -676,7 +676,7 @@
   "ERRORS": {
     "COMMON_ERROR": "Não foi possível conectar ao servidor Woot, por favor tente novamente mais tarde",
     "UNABLE_TO_OPEN_LINK": "Não foi possível abrir este link",
-    "OfFLINE": "Você precisa se conectar ao Wi-Fi ou a uma rede celular para ficar online novamente",
+    "OfFLINE": "Sem conexão. As mensagens serão atualizadas quando ela voltar.",
     "CANNOT_FETCH": "Ocorreu um erro ao buscar as informações, por favor, tente novamente",
     "AUTH": "Nome de usuário / senha incorreta. Por favor, tente novamente",
     "NO_ACCOUNTS_MESSAGE": "Você não tem acesso a nenhuma conta no chatwoot",
