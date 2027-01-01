@@ -29,7 +29,7 @@ const AttributeItem = (props: AttributeItemProps) => {
     if (formattedValue) {
       try {
         Clipboard.setString(formattedValue);
-        showToast({ message: `${listItem.title} copied to clipboard` });
+        showToast({ message: i18n.t('CONTACT_DETAILS.COPIED', { title: listItem.title }) });
       } catch (error) {
         Sentry.captureException(error);
       }
@@ -47,7 +47,9 @@ const AttributeItem = (props: AttributeItemProps) => {
       return formattedDate;
     }
     if (listItem.type === 'checkbox') {
-      return listItem.subtitle ? 'Yes' : 'No';
+      return i18n.t(
+        `CONVERSATION.REQUIRED_ATTRIBUTES.CHECKBOX.${listItem.subtitle ? 'YES' : 'NO'}`,
+      );
     }
     return formatAttributeValue(listItem.subtitle);
   }, [listItem.type, listItem.subtitle, formattedDate]);

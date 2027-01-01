@@ -7,6 +7,7 @@ import * as DropdownMenu from 'zeego/dropdown-menu';
 import { BottomSheetHeader } from '@/components-next';
 import { Sheet, type SheetRef } from '@/components-next/common/sheet/Sheet';
 import { DropdownMenuTriggerPlain } from './DropdownMenuTriggerPlain';
+import i18n from '@/i18n';
 
 export type DashboardList = {
   title: string;
@@ -72,7 +73,7 @@ export const ChatDropdownMenu = (props: PropsWithChildren<ChatDropdownMenuProps>
           {children}
         </Pressable>
         <Sheet ref={contextMenuSheetRef} autoSize>
-          <BottomSheetHeader headerText="Select action" />
+          <BottomSheetHeader headerText={i18n.t('CONVERSATION.SELECT_ACTION')} />
           <Animated.View style={tailwind.style('py-1 pl-3')}>
             {dropdownMenuList?.map((option, index) => {
               const handleOnOptionSelect = () => {
