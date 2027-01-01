@@ -9,6 +9,7 @@ import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { isUndefined } from 'lodash';
 import * as Sentry from '@sentry/react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import { TEXT_INPUT_CONTAINER_HEIGHT } from '@/constants';
 import { useChatWindowContext, useContainerWidth } from '@/context';
@@ -25,6 +26,7 @@ import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 
 const ARPlayer = new AudioRecorderPlayer();
+const KEEP_AWAKE_TAG = 'audio-recorder';
 
 /**
  * ! Handling Audio Server Side
@@ -136,6 +138,15 @@ export const AudioRecorder = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Android cuts the microphone once the phone locks, so keep the screen on while recording.
+  useEffect(() => {
+    if (!isAudioRecording) return;
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(Sentry.captureException);
+    return () => {
+      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(Sentry.captureException);
+    };
+  }, [isAudioRecording]);
 
   const deleteRecorder = async () => {
     await ARPlayer.stopRecorder();
