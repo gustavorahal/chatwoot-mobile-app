@@ -88,9 +88,39 @@
   "CONVERSATION": {
     "HEADER": {
       "TITLE": "Conversas",
-      "CLEAR_FILTER": "Limpar"
+      "CLEAR_FILTER": "Limpar",
+      "SEARCH": "Pesquisar",
+      "FILTER": "Filtrar",
+      "CLOSE": "Fechar",
+      "SELECT_ALL": "Selecionar tudo",
+      "SELECT_ALL_TITLE": "Selecionar tudo",
+      "DESELECT_ALL": "Desmarcar tudo",
+      "SELECT_ITEMS": "Selecionar itens",
+      "SELECTED_COUNT": "Selecionadas: %{count}",
+      "DONE": "Concluir",
+      "MORE": "Mais",
+      "BACK_TO_MESSAGES": "Voltar às mensagens",
+      "BACK": "Voltar",
+      "VOICE_CALL_FAILED": "Não foi possível iniciar a chamada.",
+      "WHATSAPP_CALL_FAILED": "Não foi possível iniciar a chamada pelo WhatsApp.",
+      "WHATSAPP_CALL_PERMISSION_REQUESTED": "Pedido de permissão para chamada enviado ao contato. Tente de novo quando ele aceitar.",
+      "WHATSAPP_CALL_PERMISSION_PENDING": "Um pedido de permissão para chamada já foi enviado há pouco. Tente de novo quando o contato aceitar.",
+      "CALL_UNAVAILABLE": "Ainda não é possível fazer chamadas pelo app. Inicie a chamada pela versão web."
+    },
+    "BULK": {
+      "LABEL": "Etiqueta",
+      "ASSIGN": "Atribuir",
+      "STATUS": "Situação",
+      "ADD_LABEL": "Adicionar etiqueta",
+      "ASSIGN_TO": "Atribuir a",
+      "SEARCH_AGENTS": "Pesquisar agentes",
+      "SEARCH_LABELS": "Pesquisar etiquetas"
+    },
+    "SPLIT_VIEW": {
+      "EMPTY": "Selecione uma conversa para vê-la aqui"
     },
     "FILTERS": {
+      "RESET": "Redefinir filtros",
       "AGENT": {
         "SEARCH_AGENT": "Pesquisar agentes"
       },
@@ -155,6 +185,13 @@
     "TODAY": "Hoje",
     "YESTERDAY": "Ontem",
     "TYPE_MESSAGE": "Digite a mensagem",
+    "EXPAND_REPLY": "Expandir resposta",
+    "COMPOSE": {
+      "REPLY": "Responder",
+      "PRIVATE_NOTE": "Nota privada",
+      "CLOSE": "Fechar",
+      "SEND": "Enviar"
+    },
     "TYPING": "digitando",
     "ALL_CONVERSATION_LOADED": "Todas as conversas foram carregadas",
     "ASSIGN": "Atribuir conversa",
@@ -165,18 +202,24 @@
     "ASSIGNED_AGENT": "Agente atribuído",
     "TEAM": "Time",
     "PRIVATE_MSG_INPUT": "Isto será visível apenas para Agentes",
+    "PRIVATE_NOTE_SHORT": "Nota privada",
     "UNSUPPORTED_MESSAGE": "Esta mensagem não é suportada. Você pode ver esta mensagem no aplicativo Facebook Messenger.",
     "NOT_FOUND": {
       "TITLE": "Não foi possível carregar a conversa",
       "RETRY": "Tentar novamente",
       "BACK_TO_HOME": "Voltar para a tela inicial",
+      "CLOSE": "Fechar",
+      "PANE_DESCRIPTION": "Verifique sua conexão e tente de novo. A conversa também pode ter sido excluída ou movida.",
       "DESCRIPTION": "Parece que essa conversa não é capaz de carregar corretamente. Isso pode ser devido a um problema de rede ou a conversa não está mais disponível. Por favor, clique no botão para tentar novamente."
     },
     "BOT": "Robô",
     "EMAIL_HEAD": {
       "TO": "Para",
       "CC": "Cc",
-      "BCC": "CCO"
+      "BCC": "CCO",
+      "CC_BCC": "Cc/Cco",
+      "REMOVE_CC": "Remover Cc e Cco",
+      "REMOVE_BCC": "Remover Cco"
     },
     "SELF_ASSIGN": "Atribuir a mim",
     "UN_ASSIGN": "Desassociar conversa",
@@ -206,6 +249,48 @@
     "ASSIGN_CHANGE": "Responsável da conversa alterado",
     "TEAM_CHANGE": "Time alterado",
     "STATUS_CHANGE": "Situação da conversa alterada",
+    "REQUIRED_ATTRIBUTES": {
+      "TITLE": "Informações obrigatórias",
+      "INTRO_ONE": "Preencha este campo para resolver a conversa. Nada será salvo se você fechar.",
+      "INTRO_OTHER": "Preencha estes %{count} campos para resolver a conversa. Nada será salvo se você fechar.",
+      "NEEDS_ATTENTION_ONE": "1 campo precisa de atenção antes de resolver esta conversa.",
+      "NEEDS_ATTENTION_OTHER": "%{count} campos precisam de atenção antes de resolver esta conversa.",
+      "ALL_FILLED": "Tudo preenchido. Resolva para encerrar esta conversa.",
+      "RESOLVE": "Resolver conversa",
+      "SAVE_ERROR": "Não foi possível salvar os atributos. Tente de novo.",
+      "RESOLVE_ERROR": "Os atributos foram salvos, mas não foi possível resolver a conversa. Tente de novo.",
+      "SEARCH_OPTIONS": "Pesquisar %{count} opções",
+      "DISCARD": {
+        "TITLE": "Descartar alterações?",
+        "MESSAGE": "Os valores que você digitou não serão salvos.",
+        "KEEP_EDITING": "Continuar editando",
+        "CONFIRM": "Descartar"
+      },
+      "PLACEHOLDERS": {
+        "REQUIRED": "Obrigatório",
+        "SELECT": "Selecionar",
+        "CHOOSE": "Escolher",
+        "TYPE_HERE": "Digite aqui",
+        "NUMBER": "0.00",
+        "LINK": "https://",
+        "DATE": "Selecione uma data",
+        "CHOOSE_OPTION": "Escolha uma opção"
+      },
+      "CHECKBOX": {
+        "YES": "Sim",
+        "NO": "Não"
+      },
+      "VALIDATIONS": {
+        "REQUIRED": "Informe um valor válido",
+        "INVALID_URL": "URL inválida",
+        "INVALID_NUMBER": "Digite um número válido",
+        "INVALID_INPUT": "Valor inválido"
+      },
+      "BULK": {
+        "ALL_MISSING": "Não é possível resolver as conversas porque faltam atributos obrigatórios",
+        "PARTIAL_SUCCESS": "Algumas conversas não foram resolvidas porque faltam atributos obrigatórios"
+      }
+    },
     "PRIORITY_CHANGE": "Prioridade da conversa alterada",
     "PARTICIPANT_CHANGE": "Participante da conversa alterado",
     "CHANGE_STATUS": "Alterar situação",
@@ -273,7 +358,9 @@
       "BCC": "CCO",
       "CC": "Cc",
       "SUBJECT": "Assunto",
-      "EXPAND": "Expandir e-mail"
+      "EXPAND": "Expandir e-mail",
+      "VIEW_FULL_EMAIL": "Ver e-mail completo",
+      "FULL_EMAIL_TITLE": "E-mail"
     },
     "ACTIONS": {
       "ASSIGNEE": {
@@ -289,6 +376,69 @@
         "EMPTY": "Nenhuma prioridade adicionada",
         "EDIT": "Alterar"
       }
+    },
+    "VOICE_CALL": {
+      "INCOMING_CALL": "Chamada recebida",
+      "OUTGOING_CALL": "Chamada realizada",
+      "CALL_IN_PROGRESS": "Chamada em andamento",
+      "NO_ANSWER_OUTBOUND_LABEL": "Sem resposta",
+      "NO_ANSWER_OUTBOUND_SUBTEXT": "O contato não atendeu",
+      "MISSED_CALL": "Chamada perdida",
+      "JOIN_CALL": "Entrar na chamada",
+      "CALL_BACK": "Retornar chamada",
+      "MISSED_CALL_INBOUND_SUBTEXT": "Nenhum agente atendeu",
+      "MISSED_CALL_DECLINED_BY": "Recusada por %{agentName}",
+      "MISSED_CALL_OUTSIDE_HOURS": "Fora do horário de atendimento",
+      "CALL_ENDED": "Chamada encerrada",
+      "HANDLED_BY": "Atendida por %{agentName}",
+      "NOT_ANSWERED_YET": "Ainda não atendida",
+      "CALLING": "Chamando…",
+      "TRANSCRIPT": "Transcrição",
+      "TRANSCRIPT_SHOW_MORE": "Mostrar mais",
+      "TRANSCRIPT_SHOW_LESS": "Mostrar menos"
+    },
+    "VOICE_WIDGET": {
+      "INCOMING_CALL": "Chamada recebida",
+      "UNKNOWN_CALLER": "Número desconhecido",
+      "END_CALL_TO_SWITCH_ACCOUNT": "Encerre a chamada para trocar de conta",
+      "MICROPHONE_BLOCKED_TITLE": "O microfone está desativado para o Chatwoot",
+      "MICROPHONE_BLOCKED_BODY": "As chamadas precisam do microfone. Ative-o nas Configurações para fazer e atender chamadas pelo app.",
+      "OPEN_SETTINGS": "Abrir configurações",
+      "NOT_NOW": "Agora não",
+      "REJECT_CALL": "Recusar",
+      "JOIN_CALL": "Atender",
+      "END_CALL": "Encerrar chamada",
+      "GO_TO_CONVERSATION": "Abrir conversa",
+      "ANSWER_UNAVAILABLE": "Ainda não é possível atender pelo app. Atenda pela versão web.",
+      "REJECT_FAILED": "Não foi possível recusar a chamada",
+      "CALLING": "Chamando…",
+      "RINGING": "Tocando…",
+      "CONNECTING": "Conectando…",
+      "MUTE": "Silenciar",
+      "UNMUTE": "Ativar som",
+      "SPEAKER": "Alto-falante",
+      "AUDIO_ROUTE": "Áudio",
+      "ON_HOLD": "Em espera",
+      "RESUME": "Retomar",
+      "INCOMING_CALLS_COUNT": "%{count} chamadas recebidas",
+      "END_AND_ANSWER": "Encerrar e atender",
+      "SILENCE_ALL": "Silenciar todas para mim",
+      "ANSWERING_ENDS_CURRENT": "Atender encerra sua chamada atual",
+      "ANSWERING_THIS_ENDS_CURRENT": "Atender esta chamada encerra a atual",
+      "TAP_HINT": "Toque em uma chamada para atender ou recusar. Silenciar todas as dispensa só para você. Elas continuam tocando para os outros agentes.",
+      "RINGING_FOR": "Tocando há %{duration}",
+      "CALL_SCREEN_TITLE": "Áudio do Chatwoot",
+      "VIEW": "Ver",
+      "HOLD": "Espera",
+      "ROUTE_EARPIECE": "Telefone",
+      "ROUTE_SPEAKER": "Alto-falante",
+      "ROUTE_BLUETOOTH": "Bluetooth",
+      "ROUTE_WIRED": "Fone com fio",
+      "ANSWERED_ELSEWHERE": "Esta chamada foi atendida por outro agente.",
+      "CALL_ALREADY_ENDED": "A pessoa desligou antes de você atender.",
+      "JOIN_FAILED": "Não foi possível conectar a chamada.",
+      "MINIMISE": "Minimizar chamada",
+      "RETURN_TO_CALL": "Voltar à chamada"
     }
   },
   "FILTER": {
@@ -311,6 +461,12 @@
     "HEADER_TITLE": "Configurações",
     "SET_AVAILABILITY": "Defina como",
     "CHANGE_AVAILABILITY": "Definir disponibilidade",
+    "AVAILABILITY_ERROR": "Não foi possível alterar sua situação. Tente de novo.",
+    "AVAILABILITY": "Disponibilidade",
+    "STATUS": "Situação",
+    "RECEIVE_CONVERSATIONS": "Receber conversas",
+    "RECEIVE_VOICE_CALLS": "Receber chamadas de voz",
+    "WORK_PAUSED": "Você não receberá novas conversas nem chamadas até voltar a ficar Online.",
     "PREFERENCES": "Preferências",
     "ABOUT": "Sobre",
     "SUPPORT": "Suporte",
@@ -323,9 +479,15 @@
     "LOGOUT": "Sair",
     "SUBMIT": "Enviar",
     "SET_LANGUAGE": "Configurar Idioma",
-    "DEBUG_ACTIONS": "Ações de Depuração"
+    "DEBUG_ACTIONS": "Ações de Depuração",
+    "APPEARANCE": "Aparência",
+    "APPEARANCE_SYSTEM": "Sistema",
+    "APPEARANCE_LIGHT": "Claro",
+    "APPEARANCE_DARK": "Escuro",
+    "APPEARANCE_SYSTEM_DESCRIPTION": "Sistema acompanha a aparência do seu aparelho."
   },
   "NOTIFICATION": {
+    "SPLIT_VIEW_EMPTY": "Selecione uma notificação para ver a conversa",
     "HEADER_TITLE": "Notificações",
     "INBOX": "Caixa de Entrada",
     "EMPTY": "Ainda não há notificações.",
@@ -342,7 +504,8 @@
       "PARTICIPATING_CONVERSATION_NEW_MESSAGE": "Nova mensagem em uma conversa na qual você participa",
       "SLA_MISSED_FIRST_RESPONSE": "Meta de SLA de Primeira Resposta não foi alcançada para a conversa",
       "SLA_MISSED_NEXT_RESPONSE": "Meta de SLA de Proóxima Resposta não foi alcançada para a conversa",
-      "SLA_MISSED_RESOLUTION": "Meta de SLA de Resolução não foi alcançada para a conversa"
+      "SLA_MISSED_RESOLUTION": "Meta de SLA de Resolução não foi alcançada para a conversa",
+      "VOICE_CALL_MISSED": "Chamada perdida"
     },
     "FILTERS": {
       "SORT_BY": {
@@ -379,7 +542,8 @@
     "CONVERSATION_PARTICIPATING_NEW_MESSAGE_PUSH": "Uma nova mensagem foi criada em uma conversa que você participa",
     "CONVERSATION_SLA_MISSED_FIRST_RESPONSE": "Uma conversa não alcançou o SLA de primeira resposta",
     "CONVERSATION_SLA_MISSED_NEXT_RESPONSE": "Uma conversa não alcançou o SLA da próxima resposta",
-    "CONVERSATION_SLA_MISSED_RESOLUTION": "Uma conversa não alcançou o SLA de resolução"
+    "CONVERSATION_SLA_MISSED_RESOLUTION": "Uma conversa não alcançou o SLA de resolução",
+    "VOICE_CALL_MISSED": "Você perdeu uma chamada"
   },
   "CONVERSATION_DETAILS": {
     "TITLE": "Atributos",
@@ -397,10 +561,16 @@
     "PHONE_NUMBER": "Número de Telefone",
     "PHONE": "Telefone",
     "CALL": "Chamada",
+    "CALL_OPTIONS_TITLE": "Escolha como ligar",
+    "PHONE_DIALER": "Telefone do aparelho",
     "LOCATION": "Localização",
     "COMPANY": "Empresa",
     "CONTACT_ATTRIBUTES": "Atributos do contato",
     "VALUE_UNAVAILABLE": "Indisponível"
+  },
+  "CONTACT_CONVERSATIONS": {
+    "TITLE": "Conversas anteriores",
+    "EMPTY": "Nenhuma conversa anterior"
   },
   "CONVERSATION_PARTICIPANTS": {
     "TITLE": "Participantes",
@@ -504,7 +674,8 @@
     "TWILIO_WHATSAPP_CAN_REPLY": "Você só pode responder a esta conversa usando um modelo de mensagem devido a",
     "TWILIO_WHATSAPP_24_HOURS_WINDOW": "Restrição de janela de mensagem de 24 horas",
     "24_HOURS_WINDOW": "Restrição de janela de mensagem de 24 horas",
-    "CANNOT_REPLY": "Você não pode responder porque"
+    "CANNOT_REPLY": "Você não pode responder porque",
+    "ANONYMOUS_CALLER_CANNOT_REPLY": "Não é possível enviar mensagens porque o número de telefone desta pessoa não está disponível."
   },
   "SLA": {
     "FRT": "FRT",
@@ -534,6 +705,7 @@
     },
     "EXECUTION_SUCCESS": "Macro executada com sucesso",
     "EXECUTION_ERROR": "Falha ao executar macro",
+    "EXECUTED_WITHOUT_RESOLVING": "Macro executada. A conversa não foi resolvida porque faltam atributos obrigatórios.",
     "NO_MACROS": "Nenhuma macro encontrada"
   },
   "CONTENT_TEMPLATE": {
@@ -553,7 +725,8 @@
     "IMAGE_PREVIEW_FAILED": "Não foi possível carregar a imagem desta URL",
     "DOCUMENT_NAME": "Nome do documento",
     "DOCUMENT_NAME_PLACEHOLDER": "Nome do arquivo (opcional)",
-    "BUTTON_PARAMETERS": "Parâmetros dos botões"
+    "BUTTON_PARAMETERS": "Parâmetros dos botões",
+    "HEADER_VARIABLES": "Variáveis do cabeçalho"
   },
   "SEARCH": {
     "PLACEHOLDER": "Digite 2 ou mais caracteres para buscar",
@@ -578,6 +751,7 @@
     "FIX_GRAMMAR": "Corrigir a escrita",
     "SUGGEST_REPLY": "Sugerir resposta",
     "SUMMARIZE": "Resumir a conversa",
+    "SUMMARIZE_SHORT": "Resumir",
     "THINKING": "O Copilot está pensando",
     "FOLLOW_UP_PLACEHOLDER": "Envie mais instruções e perguntas de acompanhamento",
     "SELECT_TONE": "Escolha o tom",
