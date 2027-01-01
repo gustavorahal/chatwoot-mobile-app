@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build a release APK for personal use. Default: 64-bit ARM (phones and Apple Silicon emulators).
-# Usage: scripts/build-android.sh [arm64-v8a|x86_64]
+# Usage: scripts/build-android.sh [arm64-v8a|x86_64] [extra Gradle arguments]
 #
 # Signs with release.p12 and release.pass from ~/.config/chatwoot-mobile (override: CHATWOOT_SIGNING_DIR).
 # Android only accepts updates signed with the same key, so keep a backup of both files.
@@ -40,7 +40,8 @@ cd android
 ./gradlew :app:assembleRelease \
   -PreactNativeArchitectures="$arch" \
   "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" \
-  --console=plain
+  --console=plain \
+  "${@:2}"
 
 # Gradle signs with the public debug key. Replace that signature with the personal one.
 out="$PWD/app/build/outputs/apk/release"

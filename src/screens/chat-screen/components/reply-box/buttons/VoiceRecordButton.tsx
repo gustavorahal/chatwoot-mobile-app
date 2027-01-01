@@ -14,7 +14,7 @@ export const VoiceRecordButton = ({ glass = false, ...props }: VoiceRecordButton
   const { animatedStyle, handlers } = useScaleAnimation();
 
   return (
-    <Pressable {...props} {...handlers}>
+    <Pressable testID="record-voice" {...props} {...handlers}>
       <Animated.View
         entering={glass ? undefined : voiceNoteIconEnterAnimation}
         exiting={glass ? undefined : voiceNoteIconExitAnimation}

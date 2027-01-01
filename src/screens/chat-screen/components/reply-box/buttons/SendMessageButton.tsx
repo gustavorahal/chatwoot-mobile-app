@@ -26,7 +26,11 @@ export const SendMessageButton = (props: SendMessageButtonProps) => {
   };
 
   return (
-    <Pressable {...restProps} disabled={disabled} {...(disabled ? {} : handlers)}>
+    <Pressable
+      testID="send-message"
+      {...restProps}
+      disabled={disabled}
+      {...(disabled ? {} : handlers)}>
       <Animated.View
         layout={LinearTransition.springify().mass(1).damping(15).stiffness(105)}
         entering={sendIconEnterAnimation}

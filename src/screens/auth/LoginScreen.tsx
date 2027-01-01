@@ -192,6 +192,7 @@ const LoginScreen = () => {
                   {i18n.t('LOGIN.EMAIL')}
                 </Animated.Text>
                 <TextInput
+                  testID="login-email"
                   style={[
                     tailwind.style(
                       'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
@@ -232,6 +233,7 @@ const LoginScreen = () => {
                 </Animated.Text>
                 <View style={tailwind.style('relative')}>
                   <TextInput
+                    testID="login-password"
                     style={[
                       tailwind.style(
                         'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
