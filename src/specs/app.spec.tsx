@@ -106,13 +106,6 @@ describe('Android back button', () => {
     expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('opens the list when a notification opened the chat with nothing beneath it', async () => {
-    await open('ChatScreen');
-    pressBack();
-    expect(routeNames()).toEqual(['Tab']);
-    expect(Alert.alert).not.toHaveBeenCalled();
-  });
-
   it('asks to exit only from the list', async () => {
     await open('Tab');
     pressBack();
@@ -120,11 +113,11 @@ describe('Android back button', () => {
     expect(Alert.alert).toHaveBeenCalledTimes(1);
   });
 
-  it('lets a voice recording confirm before it is discarded, with nothing beneath the chat', async () => {
+  it('lets a voice recording confirm before it is discarded', async () => {
     mockIsRecording = true;
-    await open('ChatScreen');
+    await open('Tab', 'ChatScreen');
     pressBack();
-    expect(routeNames()).toEqual(['ChatScreen']);
+    expect(routeNames()).toEqual(['Tab', 'ChatScreen']);
     expect(mockOnBlocked).toHaveBeenCalledTimes(1);
 
     const [discard] = mockOnBlocked.mock.calls[0];

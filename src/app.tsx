@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { Provider } from 'react-redux';
-import { StackActions } from '@react-navigation/native';
 import { Alert, BackHandler } from 'react-native';
 import { PersistGate } from 'redux-persist/integration/react';
 import { store, persistor } from './store';
@@ -22,12 +21,6 @@ const Chatwoot = () => {
 
     if (navigation.canGoBack()) {
       navigation.goBack();
-      return true;
-    }
-
-    // A notification that opens the closed app shows the chat with no list beneath it.
-    if (navigation.getCurrentRoute()?.name === 'ChatScreen') {
-      navigation.dispatch(StackActions.replace('Tab'));
       return true;
     }
 

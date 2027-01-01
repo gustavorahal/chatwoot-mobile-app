@@ -189,13 +189,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     });
   }, [isSplitLayout, conversationId, senderId, isInDetailPane, navigation, props.navigation]);
 
-  const handleBackPress = () => {
-    if (navigation.canGoBack()) {
-      navigation.dispatch(StackActions.pop());
-    } else {
-      navigation.dispatch(StackActions.replace('Tab'));
-    }
-  };
+  const handleBackPress = () => navigation.dispatch(StackActions.pop());
 
   if (conversation) {
     const { messageId } = props.route.params;

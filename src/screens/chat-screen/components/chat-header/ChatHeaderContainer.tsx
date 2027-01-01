@@ -106,13 +106,7 @@ export const ChatHeaderContainer = (props: ChatScreenHeaderProps) => {
     };
   }, [createTimer, updateSlaStatus]);
 
-  const handleBackPress = () => {
-    if (navigation.canGoBack()) {
-      navigation.dispatch(StackActions.pop());
-    } else {
-      navigation.dispatch(StackActions.replace('Tab'));
-    }
-  };
+  const handleBackPress = () => navigation.dispatch(StackActions.pop());
 
   const handleNavigationToContactDetails = () => {
     if (isInDetailPane && splitView) {
