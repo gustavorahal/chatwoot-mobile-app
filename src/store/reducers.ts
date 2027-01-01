@@ -1,6 +1,10 @@
 import { combineReducers } from 'redux';
 
-import { persistedAuthSlice, persistedSettingsSlice } from '@/store/persistConfig';
+import {
+  persistedAuthSlice,
+  persistedSettingsSlice,
+  persistedUnsentMessagesSlice,
+} from '@/store/persistConfig';
 import conversationFilterSlice from '@/store/conversation/conversationFilterSlice';
 import conversationSelectedSlice from '@/store/conversation/conversationSelectedSlice';
 import conversationHeaderSlice from '@/store/conversation/conversationHeaderSlice';
@@ -21,7 +25,6 @@ import contactConversationSlice from '@/store/contact/contactConversationSlice';
 import dashboardAppSlice from '@/store/dashboard-app/dashboardAppSlice';
 import customAttributeSlice from '@/store/custom-attribute/customAttributeSlice';
 import conversationParticipantSlice from '@/store/conversation-participant/conversationParticipantSlice';
-import localRecordedAudioCacheSlice from '@/store/conversation/localRecordedAudioCacheSlice';
 
 import cannedResponseSlice from '@/store/canned-response/cannedResponseSlice';
 import macroSlice from '@/store/macro/macroSlice';
@@ -55,7 +58,7 @@ export const appReducer = combineReducers({
   customAttributes: customAttributeSlice,
   conversationParticipants: conversationParticipantSlice,
   cannedResponses: cannedResponseSlice,
-  localRecordedAudioCache: localRecordedAudioCacheSlice,
+  unsentMessages: persistedUnsentMessagesSlice,
   search: searchSlice,
   copilot: copilotSlice,
   calls: callSlice,

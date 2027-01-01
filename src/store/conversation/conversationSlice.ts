@@ -1,4 +1,4 @@
-import { createSlice, createEntityAdapter } from '@reduxjs/toolkit';
+import { createSlice, createEntityAdapter, type PayloadAction } from '@reduxjs/toolkit';
 import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
@@ -158,6 +158,14 @@ const conversationSlice = createSlice({
       if (!conversation) {
         return;
       }
+      // Accounts number their conversations separately, and an upload can end after a switch
+      const isFromAnotherAccount =
+        !!message.accountId &&
+        !!conversation.accountId &&
+        message.accountId !== conversation.accountId;
+      if (isFromAnotherAccount) {
+        return;
+      }
       // If the message type is incoming, set the can reply to true
       if (message.messageType === MESSAGE_TYPES.INCOMING) {
         conversation.canReply = true;
@@ -173,6 +181,16 @@ const conversationSlice = createSlice({
       }
       conversation.timestamp = message.createdAt;
       conversation.unreadCount = (message as Message).conversation?.unreadCount || 0;
+    },
+    removeUnsentMessage: (
+      state,
+      { payload }: PayloadAction<{ conversationId: number; id: string }>,
+    ) => {
+      const conversation = state.entities[payload.conversationId];
+      if (!conversation) {
+        return;
+      }
+      conversation.messages = conversation.messages.filter(({ id }) => String(id) !== payload.id);
     },
     updateConversationLastActivity: (state, action) => {
       const { conversationId, lastActivityAt } = action.payload;
@@ -380,6 +398,7 @@ export const {
   updateConversation,
   updateConversationLastActivity,
   addOrUpdateMessage,
+  removeUnsentMessage,
   addConversation,
 } = conversationSlice.actions;
 

@@ -1,8 +1,32 @@
 diff --git a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
-index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295c5e5bc8e 100644
+index aafe3e273778fceacc947a69a442b18ce698402c..1773e9f50c933eca74c22495f85faa72632ec2ce 100644
 --- a/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
 +++ b/android/src/main/java/com/dooboolab.audiorecorderplayer/RNAudioRecorderPlayerModule.kt
-@@ -44,13 +44,13 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -1,7 +1,12 @@
+ package com.dooboolab.audiorecorderplayer
+ 
+ import android.Manifest
++import android.content.Context
+ import android.content.pm.PackageManager
++import android.media.AudioAttributes
++import android.media.AudioFocusRequest
++import android.media.AudioManager
++import android.media.AudioRecordingConfiguration
+ import android.media.MediaPlayer
+ import android.media.MediaRecorder
+ import android.net.Uri
+@@ -30,6 +35,10 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+     private var pausedRecordTime = 0L
+     private var totalPausedRecordTime = 0L
+     var recordHandler: Handler? = Handler(Looper.getMainLooper())
++    private var recordingCallback: AudioManager.AudioRecordingCallback? = null
++    private var audioFocusRequest: AudioFocusRequest? = null
++    private val audioManager: AudioManager
++        get() = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+     override fun getName(): String {
+         return tag
+     }
+@@ -44,13 +53,13 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
                  if (Build.VERSION.SDK_INT < 29 &&
                          (ActivityCompat.checkSelfPermission(reactContext, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ||
                          ActivityCompat.checkSelfPermission(reactContext, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED))  {
@@ -18,7 +42,139 @@ index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295
                      promise.reject("No permission granted.", "Try again after adding permission.")
                      return
                  }
-@@ -252,7 +252,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+@@ -66,14 +75,14 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+         else
+             MediaRecorder.OutputFormat.MPEG_4
+ 
+-        audioFileURL = if (((path == "DEFAULT"))) "${reactContext.cacheDir}/sound.${defaultFileExtensions.get(outputFormat)}" else path
+-        _meteringEnabled = meteringEnabled
+-
+         if (mediaRecorder != null) {
+             promise.reject("InvalidState", "startRecorder has already been called.")
+             return
+         }
+ 
++        audioFileURL = if (((path == "DEFAULT"))) "${reactContext.cacheDir}/sound.${defaultFileExtensions.get(outputFormat)}" else path
++        _meteringEnabled = meteringEnabled
++
+         var newMediaRecorder: MediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+             MediaRecorder(reactContext)
+         } else {
+@@ -106,9 +115,11 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+ 
+             newMediaRecorder.prepare()
+             totalPausedRecordTime = 0L
++            requestAudioFocus()
+             newMediaRecorder.start()
+ 
+             mediaRecorder = newMediaRecorder
++            watchInterruptions(newMediaRecorder)
+ 
+             val systemTime = SystemClock.elapsedRealtime()
+             recorderRunnable = object : Runnable {
+@@ -137,6 +148,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+         } catch (e: Exception) {
+             newMediaRecorder.release()
+             mediaRecorder = null
++            abandonAudioFocus()
+ 
+             Log.e(tag, "Exception: ", e)
+             promise.reject("startRecord", e.message)
+@@ -150,7 +162,14 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             return
+         }
+ 
++        // For example during a phone call. Resuming now would only record silence.
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && mediaRecorder!!.activeRecordingConfiguration?.isClientSilenced == true) {
++            promise.reject("resumeRecorder", "The microphone is in use.")
++            return
++        }
++
+         try {
++            requestAudioFocus()
+             mediaRecorder!!.resume()
+             totalPausedRecordTime += SystemClock.elapsedRealtime() - pausedRecordTime;
+             recorderRunnable?.let { recordHandler!!.postDelayed(it, subsDurationMillis.toLong()) }
+@@ -172,6 +191,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             mediaRecorder!!.pause()
+             pausedRecordTime = SystemClock.elapsedRealtime();
+             recorderRunnable?.let { recordHandler!!.removeCallbacks(it) };
++            abandonAudioFocus()
+             promise.resolve("Recorder paused.")
+         } catch (e: Exception) {
+             Log.e(tag, "pauseRecorder exception: " + e.message)
+@@ -190,17 +210,67 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
+             return
+         }
+ 
++        val recorder = mediaRecorder!!
++        mediaRecorder = null
+         try {
+-            mediaRecorder!!.stop()
+-            mediaRecorder!!.release()
+-            mediaRecorder = null
++            recorder.stop()
+             promise.resolve("file:///$audioFileURL")
+         } catch (stopException: RuntimeException) {
+             stopException.message?.let { Log.d(tag,"" + it) }
+             promise.reject("stopRecord", stopException.message)
++        } finally {
++            // stop() throws when nothing was recorded yet. Keeping the recorder would block every later start.
++            unwatchInterruptions(recorder)
++            recorder.release()
++            abandonAudioFocus()
+         }
+     }
+ 
++    // A call or another app can take the microphone. Android then records silence and the timer keeps running.
++    private fun watchInterruptions(recorder: MediaRecorder) {
++        recorder.setOnErrorListener { _, _, _ -> sendEvent(reactContext, "rn-recordinterrupted", null) }
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
++        val callback = object : AudioManager.AudioRecordingCallback() {
++            override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
++                if (configs.any { it.isClientSilenced }) sendEvent(reactContext, "rn-recordinterrupted", null)
++            }
++        }
++        recorder.registerAudioRecordingCallback({ recordHandler!!.post(it) }, callback)
++        recordingCallback = callback
++    }
++
++    private fun unwatchInterruptions(recorder: MediaRecorder) {
++        recorder.setOnErrorListener(null)
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
++        recordingCallback?.let { recorder.unregisterAudioRecordingCallback(it) }
++        recordingCallback = null
++    }
++
++    // Pauses music from other apps, so that it does not end up in the recording.
++    private fun requestAudioFocus() {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++        abandonAudioFocus()
++        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
++                .setAudioAttributes(AudioAttributes.Builder()
++                        .setUsage(AudioAttributes.USAGE_MEDIA)
++                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
++                        .build())
++                .setOnAudioFocusChangeListener({ change ->
++                    if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
++                        sendEvent(reactContext, "rn-recordinterrupted", null)
++                    }
++                }, recordHandler!!)
++                .build()
++        audioManager.requestAudioFocus(request)
++        audioFocusRequest = request
++    }
++
++    private fun abandonAudioFocus() {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
++        audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
++        audioFocusRequest = null
++    }
++
+     @ReactMethod
+     fun setVolume(volume: Double, promise: Promise) {
+         if (mediaPlayer == null) {
+@@ -252,7 +322,7 @@ class RNAudioRecorderPlayerModule(private val reactContext: ReactApplicationCont
                          val key = iterator.nextKey()
                          headers.put(key, httpHeaders.getString(key))
                      }
@@ -27,3 +183,35 @@ index aafe3e273778fceacc947a69a442b18ce698402c..bf6454fa10f24167b7dfe2f1b3647295
                  } else {
                      mediaPlayer!!.setDataSource(path)
                  }
+diff --git a/index.ts b/index.ts
+index b7f19a8e80d1a84cf6b13178142aacca5126a84f..de4b79ab6f9c2bcc9e1d4780925153916b06e3ed 100644
+--- a/index.ts
++++ b/index.ts
+@@ -271,7 +271,12 @@ class AudioRecorderPlayer {
+     if (!this._hasPausedRecord) {
+       this._hasPausedRecord = true;
+ 
+-      return RNAudioRecorderPlayer.pauseRecorder();
++      try {
++        return await RNAudioRecorderPlayer.pauseRecorder();
++      } catch (error: any) {
++        this._hasPausedRecord = false;
++        throw error;
++      }
+     }
+ 
+     return 'Already paused recording.';
+@@ -285,7 +290,12 @@ class AudioRecorderPlayer {
+     if (this._hasPausedRecord) {
+       this._hasPausedRecord = false;
+ 
+-      return RNAudioRecorderPlayer.resumeRecorder();
++      try {
++        return await RNAudioRecorderPlayer.resumeRecorder();
++      } catch (error: any) {
++        this._hasPausedRecord = true;
++        throw error;
++      }
+     }
+ 
+     return 'Currently recording.';

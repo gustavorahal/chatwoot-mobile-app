@@ -106,10 +106,13 @@ export interface AttachmentFile {
   name?: string;
   fileSize?: number;
   originalPath?: string;
+  isVoiceMessage?: boolean;
 }
 
 export interface SendMessagePayload {
   conversationId: number;
+  /** The account the message was written in. Defaults to the current one. */
+  accountId?: number;
   message: string;
   private: boolean;
   sender: {
@@ -133,7 +136,7 @@ export interface PendingMessage extends SendMessagePayload {
   status: typeof MESSAGE_STATUS.PROGRESS;
   createdAt: number;
   messageType: typeof MESSAGE_TYPES.OUTGOING;
-  attachments: { id: string }[] | null;
+  attachments: { id: string; fileType?: string; dataUrl?: string }[] | null;
   senderId: number;
   senderType: string;
 }

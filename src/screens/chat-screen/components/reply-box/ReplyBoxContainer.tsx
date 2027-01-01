@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, Pressable, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Platform, Pressable, TextInput, View } from 'react-native';
 import {
   KeyboardAvoidingView,
   KeyboardStickyView,
@@ -54,7 +54,12 @@ import { GlassPillButton } from '@/components-next/side-toolbar/GlassPillButton'
 import { CloseIcon } from '@/svg-icons';
 import { Locked, Unlock } from './MessageTextInput';
 import { useRestoreReplyModeOnRefocus } from './useRestoreReplyModeOnRefocus';
-import { selectUserId, selectUserName, selectUserThumbnail } from '@/store/auth/authSelectors';
+import {
+  selectCurrentUserAccountId,
+  selectUserId,
+  selectUserName,
+  selectUserThumbnail,
+} from '@/store/auth/authSelectors';
 import { selectConversationById } from '@/store/conversation/conversationSelectors';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { conversationActions } from '@/store/conversation/conversationActions';
@@ -86,6 +91,8 @@ import { ReplyEmailHead } from './ReplyEmailHead';
 import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSelectors';
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
+import type { RecordingFormat } from '../audio-recorder/voiceRecording';
+import { selectHasActiveCall, selectIsJoining } from '@/store/call/callSelectors';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
 import { CopilotButton } from './buttons/CopilotButton';
 import { ReplyGlassCircle } from './buttons/ReplyGlassCircle';
@@ -146,6 +153,8 @@ const BottomSheetContent = () => {
   const userId = useAppSelector(selectUserId);
   const userThumbnail = useAppSelector(selectUserThumbnail);
   const userName = useAppSelector(selectUserName);
+  const accountId = useAppSelector(selectCurrentUserAccountId);
+  const isInCall = useAppSelector(state => selectHasActiveCall(state) || selectIsJoining(state));
   const attachedFiles = useAppSelector(selectAttachments);
   const quoteMessage = useAppSelector(selectQuoteMessage);
   const isPrivate = useAppSelector(selectIsPrivateMessage);
@@ -196,6 +205,9 @@ const BottomSheetContent = () => {
   const selectAgents = useAppSelector(selectAssignableParticipantsByInboxId);
   const agents = inboxId ? selectAgents(inboxId, '') : [];
 
+  // Fixed when the recording starts: the contact can write meanwhile, which switches a private note
+  // back to a public reply.
+  const [recordingContext, setRecordingContext] = useState({ isPrivate, accountId });
   const [replyEditorMode, setReplyEditorMode] = useState(REPLY_EDITOR_MODES.REPLY);
   const emailDraft = useAppSelector(selectEmailDraft);
   const isDraftForThisConversation = emailDraft.conversationId === conversationId;
@@ -393,7 +405,7 @@ const BottomSheetContent = () => {
   };
 
   const setReplyToInPayload = (messagePayload: SendMessagePayload) => {
-    if (quoteMessage?.id && !isPrivate) {
+    if (quoteMessage?.id && !messagePayload.private) {
       return {
         ...messagePayload,
         contentAttributes: {
@@ -405,7 +417,13 @@ const BottomSheetContent = () => {
     return messagePayload;
   };
 
-  const getMessagePayload = (message: string, audioFile: AttachmentFile | null) => {
+  const getVoiceMessagePayload = (audioFile: AttachmentFile): SendMessagePayload => ({
+    ...getMessagePayload('', recordingContext.isPrivate),
+    accountId: recordingContext.accountId,
+    file: audioFile,
+  });
+
+  const getMessagePayload = (message: string, isPrivate: boolean) => {
     let updatedMessage = message;
     if (isPrivate) {
       const regex = /@\[([\w\s]+)\]\((\d+)\)/g;
@@ -428,10 +446,6 @@ const BottomSheetContent = () => {
     } as SendMessagePayload;
 
     messagePayload = setReplyToInPayload(messagePayload);
-
-    if (audioFile) {
-      messagePayload.file = audioFile;
-    }
 
     if (attachedFiles && attachedFiles.length) {
       // messagePayload.files = [];
@@ -465,11 +479,19 @@ const BottomSheetContent = () => {
     return messagePayload;
   };
 
-  const onRecordingComplete = async (audioFile: AttachmentFile | null) => {
-    confirmOnSendReply(audioFile);
+  const onRecordingComplete = (audioFile: AttachmentFile) => {
+    hapticSelection?.();
+    AnalyticsHelper.track(CONVERSATION_EVENTS.SENT_MESSAGE);
+    sendMessage(getVoiceMessagePayload(audioFile));
   };
 
-  const confirmOnSendReply = (audioFile: AttachmentFile | null) => {
+  // The chat is already closed here, so the recording waits in it as an unsent message.
+  const onRecordingAbandoned = (audioFile: AttachmentFile) => {
+    dispatch(conversationActions.saveUnsentMessage(getVoiceMessagePayload(audioFile)));
+    showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.SAVED_UNSENT') });
+  };
+
+  const confirmOnSendReply = () => {
     hapticSelection?.();
     if (textInputRef && 'current' in textInputRef && textInputRef.current) {
       (textInputRef.current as TextInput).clear();
@@ -493,7 +515,7 @@ const BottomSheetContent = () => {
       const undefinedVariablesMessage = `You have ${undefinedVariablesCount} undefined variable(s) in your message: ${undefinedVariablesText}. Please check and try again with valid variables.`;
       Alert.alert(undefinedVariablesMessage);
     } else {
-      const messagePayload = getMessagePayload(messageContent, audioFile);
+      const messagePayload = getMessagePayload(messageContent, isPrivate);
       sendMessage(messagePayload);
     }
     // TODO: Implement this once we have add the support for multiple attachments
@@ -543,7 +565,13 @@ const BottomSheetContent = () => {
     return MESSAGE_MAX_LENGTH.GENERAL;
   };
 
-  const audioFormat = (): 'audio/m4a' | 'audio/wav' => {
+  const recordingFormat = (): RecordingFormat => {
+    if (Platform.OS === 'android') {
+      // WhatsApp only shows Ogg/Opus as a voice message. Android records it from version 10.
+      return isAWhatsAppChannel(inbox) && Number(Platform.Version) >= 29
+        ? 'audio/ogg'
+        : 'audio/aac';
+    }
     if (isAWhatsAppChannel(inbox) || isATelegramChannel(inbox) || isAnInstagramChannel(inbox)) {
       return 'audio/m4a';
     }
@@ -560,6 +588,11 @@ const BottomSheetContent = () => {
   };
 
   const onPressVoiceRecordIcon = () => {
+    if (isInCall) {
+      showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.IN_CALL') });
+      return;
+    }
+    setRecordingContext({ isPrivate, accountId });
     setIsVoiceRecorderOpen(true);
     setAddMenuOptionSheetState(false);
   };
@@ -589,7 +622,7 @@ const BottomSheetContent = () => {
           right={
             <GlassPillButton
               label={i18n.t('CONVERSATION.COMPOSE.SEND')}
-              onPress={() => confirmOnSendReply(null)}
+              onPress={() => confirmOnSendReply()}
               disabled={!canSend || isCopilotActive}
             />
           }
@@ -746,7 +779,12 @@ const BottomSheetContent = () => {
         )}
 
         {isVoiceRecorderOpen ? (
-          <AudioRecorder onRecordingComplete={onRecordingComplete} audioFormat={audioFormat()} />
+          <AudioRecorder
+            format={recordingFormat()}
+            isPrivate={recordingContext.isPrivate}
+            onRecordingComplete={onRecordingComplete}
+            onRecordingAbandoned={onRecordingAbandoned}
+          />
         ) : null}
         {!isVoiceRecorderOpen ? (
           <Animated.View
@@ -818,7 +856,7 @@ const BottomSheetContent = () => {
                 <ReplySendOrMicButton
                   showSend={messageContent.length > 0 || attachmentsLength > 0}
                   showMic={!!shouldShowFileUpload}
-                  onSend={() => confirmOnSendReply(null)}
+                  onSend={() => confirmOnSendReply()}
                   onMic={onPressVoiceRecordIcon}
                 />
               </>
@@ -831,7 +869,7 @@ const BottomSheetContent = () => {
                   messageContent={messageContent}
                 />
                 {(messageContent.length > 0 || attachmentsLength > 0) && (
-                  <SendMessageButton onPress={() => confirmOnSendReply(null)} />
+                  <SendMessageButton onPress={() => confirmOnSendReply()} />
                 )}
                 {messageContent.length === 0 && attachmentsLength === 0 && shouldShowFileUpload ? (
                   <VoiceRecordButton onPress={onPressVoiceRecordIcon} />

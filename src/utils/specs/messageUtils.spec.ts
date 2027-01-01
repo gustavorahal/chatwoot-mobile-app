@@ -1,4 +1,5 @@
 import {
+  buildCreatePayload,
   canRetryMessage,
   createPendingMessage,
   hasMessageFailedWithExternalError,
@@ -33,6 +34,33 @@ describe('createPendingMessage', () => {
     expect(pendingMessage.senderId).toBe(7);
     expect(pendingMessage.senderType).toBe(SENDER_TYPES.USER);
     expect(pendingMessage.messageType).toBe(MESSAGE_TYPES.OUTGOING);
+  });
+});
+
+describe('voice messages', () => {
+  const file = { uri: 'file:///voice.ogg', type: 'audio/ogg', fileName: 'voice.ogg' };
+  const pendingWith = (overrides: Partial<typeof file> & { isVoiceMessage?: boolean }) =>
+    createPendingMessage({
+      conversationId: 1,
+      message: '',
+      private: false,
+      sender: { id: 7 },
+      file: { ...file, ...overrides },
+    });
+
+  it('can be played before they reach the server', () => {
+    expect(pendingWith({ isVoiceMessage: true }).attachments).toEqual([
+      expect.objectContaining({ fileType: 'audio', dataUrl: file.uri }),
+    ]);
+  });
+
+  it('are marked for the server, unlike other files', () => {
+    const append = jest.spyOn(FormData.prototype, 'append');
+    buildCreatePayload(pendingWith({}));
+    expect(append).not.toHaveBeenCalledWith('is_voice_message', expect.anything());
+    buildCreatePayload(pendingWith({ isVoiceMessage: true }));
+    expect(append).toHaveBeenCalledWith('is_voice_message', 'true');
+    append.mockRestore();
   });
 });
 

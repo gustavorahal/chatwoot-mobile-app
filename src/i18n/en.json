@@ -397,6 +397,28 @@
       "TRANSCRIPT_SHOW_MORE": "Show more",
       "TRANSCRIPT_SHOW_LESS": "Show less"
     },
+    "VOICE_RECORDER": {
+      "PAUSED": "Paused",
+      "PRIVATE_NOTE": "Private note",
+      "PAUSE": "Pause recording",
+      "RESUME": "Resume recording",
+      "DELETE": "Delete recording",
+      "SEND": "Send recording",
+      "INTERRUPTED": "Recording paused: another app or a call is using the microphone",
+      "LIMIT_REACHED": "Recording paused: it reached the 30-minute limit",
+      "IN_CALL": "You can't record a voice message during a call",
+      "START_ERROR": "The recording could not start. Try again.",
+      "SEND_ERROR": "The recording could not be prepared for sending.",
+      "SAVED_UNSENT": "Your recording was saved in the conversation, not sent",
+      "MICROPHONE_BLOCKED_TITLE": "Microphone access needed",
+      "MICROPHONE_BLOCKED_BODY": "Allow microphone access in Settings to record voice messages.",
+      "DISCARD": {
+        "TITLE": "Discard recording?",
+        "MESSAGE": "Your voice message has not been sent.",
+        "KEEP": "Keep recording",
+        "CONFIRM": "Discard"
+      }
+    },
     "VOICE_WIDGET": {
       "INCOMING_CALL": "Incoming call",
       "UNKNOWN_CALLER": "Unknown caller",

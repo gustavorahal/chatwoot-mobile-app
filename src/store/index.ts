@@ -15,6 +15,7 @@ import { setStore } from './storeAccessor';
 import { contactListenerMiddleware } from './contact/contactListener';
 import { callListenerMiddleware } from './call/callListener';
 import { repairPersistedConversations } from './conversation/conversationPersistUtils';
+import { restoreUnsentMessages } from './conversation/unsentMessagesSlice';
 import { setSentryUser } from '@/utils/sentryUtils';
 import {
   getRootStoredState,
@@ -53,9 +54,10 @@ const middlewares: Middleware[] = [
 const rootReducer = (state: ReturnType<typeof appReducer>, action: AnyAction) => {
   if (action.type === 'auth/logout') {
     const initialState = appReducer(undefined, { type: 'INIT' });
-    return appReducer({ ...initialState, auth: state.auth, settings: state.settings }, action);
+    const { auth, settings, unsentMessages } = state;
+    return appReducer({ ...initialState, auth, settings, unsentMessages }, action);
   }
-  return appReducer(state, action);
+  return restoreUnsentMessages(appReducer(state, action));
 };
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment

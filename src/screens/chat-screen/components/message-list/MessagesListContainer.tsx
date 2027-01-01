@@ -69,6 +69,9 @@ const shouldGroupWithNext = (index: number, searchList: MessageOrDate[]) => {
   return Math.floor(next.createdAt / 60) === Math.floor(current.createdAt / 60);
 };
 
+// Messages that were not sent yet have a local id, which the server cannot page from.
+const isOnServer = ({ id }: Message) => typeof id === 'number';
+
 const isSameSenderAsAbove = (index: number, list: MessageOrDate[]) => {
   const current = list[index];
   const above = list[index + 1];
@@ -122,19 +125,11 @@ export const MessagesListContainer = () => {
   }, []);
 
   const lastMessageId = useCallback(() => {
-    if (messages && messages.length) {
-      const lastMessage = messages[messages.length - 1];
-      return lastMessage.id;
-    }
-    return null;
+    return messages.findLast(isOnServer)?.id ?? null;
   }, [messages]);
 
   const firstMessageId = useCallback(() => {
-    if (messages && messages.length) {
-      const firstMessage = messages[0];
-      return firstMessage.id;
-    }
-    return null;
+    return messages.find(isOnServer)?.id ?? null;
   }, [messages]);
 
   const loadMessages = useCallback(

@@ -397,6 +397,28 @@
       "TRANSCRIPT_SHOW_MORE": "Mostrar mais",
       "TRANSCRIPT_SHOW_LESS": "Mostrar menos"
     },
+    "VOICE_RECORDER": {
+      "PAUSED": "Pausada",
+      "PRIVATE_NOTE": "Nota privada",
+      "PAUSE": "Pausar gravação",
+      "RESUME": "Continuar gravação",
+      "DELETE": "Apagar gravação",
+      "SEND": "Enviar gravação",
+      "INTERRUPTED": "Gravação pausada: outro app ou uma chamada está usando o microfone",
+      "LIMIT_REACHED": "Gravação pausada: atingiu o limite de 30 minutos",
+      "IN_CALL": "Não é possível gravar áudio durante uma chamada",
+      "START_ERROR": "Não foi possível iniciar a gravação. Tente novamente.",
+      "SEND_ERROR": "Não foi possível preparar a gravação para envio.",
+      "SAVED_UNSENT": "Sua gravação foi salva na conversa, sem enviar",
+      "MICROPHONE_BLOCKED_TITLE": "Acesso ao microfone necessário",
+      "MICROPHONE_BLOCKED_BODY": "Permita o acesso ao microfone nas Configurações para gravar áudios.",
+      "DISCARD": {
+        "TITLE": "Descartar gravação?",
+        "MESSAGE": "Seu áudio ainda não foi enviado.",
+        "KEEP": "Manter gravação",
+        "CONFIRM": "Descartar"
+      }
+    },
     "VOICE_WIDGET": {
       "INCOMING_CALL": "Chamada recebida",
       "UNKNOWN_CALLER": "Número desconhecido",

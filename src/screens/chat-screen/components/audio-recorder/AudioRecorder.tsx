@@ -1,37 +1,20 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useState } from 'react';
-import { Alert, PermissionsAndroid, Platform, Pressable } from 'react-native';
-import AudioRecorderPlayer, {
-  RecordBackType,
-  AVEncodingOption,
-} from 'react-native-audio-recorder-player';
+import React from 'react';
+import { Alert, Pressable } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { isUndefined } from 'lodash';
 import * as Sentry from '@sentry/react-native';
-import ReactNativeBlobUtil from 'react-native-blob-util';
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import { TEXT_INPUT_CONTAINER_HEIGHT } from '@/constants';
 import { useChatWindowContext, useContainerWidth } from '@/context';
 import { SendIcon, Trash } from '@/svg-icons';
 import { Icon } from '@/components-next';
+import i18n from '@/i18n';
 import { PauseIcon, PlayIcon } from '../message-components';
-import { useAppDispatch, useAppSelector } from '@/hooks';
-import {
-  addNewCachePath,
-  selectLocalRecordedAudioCacheFilePaths,
-} from '@/store/conversation/localRecordedAudioCacheSlice';
-import { convertAacToWav } from '@/utils/audioConverter';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
-
-const ARPlayer = new AudioRecorderPlayer();
-const KEEP_AWAKE_TAG = 'audio-recorder';
-
-/**
- * ! Handling Audio Server Side
- * https://github.com/jsierles/react-native-audio/issues/107
- */
+import { MIN_RECORDING_MS, type RecordingFormat } from './voiceRecording';
+import { useVoiceRecording } from './useVoiceRecording';
 
 /**
  * The function `millisecondsToTimeString` converts a given number of milliseconds into a formatted
@@ -61,173 +44,55 @@ const millisecondsToTimeString = (milliseconds: number | undefined) => {
   return `${minutesString}:${secondsString}`;
 };
 
-export const AudioRecorder = ({
-  onRecordingComplete,
-  audioFormat,
-}: {
+type AudioRecorderProps = {
+  format: RecordingFormat;
+  isPrivate: boolean;
   onRecordingComplete: (audioFile: AttachmentFile) => void;
-  audioFormat: 'audio/m4a' | 'audio/wav';
-}) => {
+  /** The chat closed before the user sent or discarded the recording. */
+  onRecordingAbandoned: (audioFile: AttachmentFile) => void;
+};
+
+export const AudioRecorder = ({
+  format,
+  isPrivate,
+  onRecordingComplete,
+  onRecordingAbandoned,
+}: AudioRecorderProps) => {
   const tailwind = useTailwind();
   const RecorderSegmentWidth = useContainerWidth() - usePaneRightInset() - 8 - 80 - 12;
-  const localRecordedAudioCacheFilePaths = useAppSelector(selectLocalRecordedAudioCacheFilePaths);
-  const dispatch = useAppDispatch();
-  const [isSending, setIsSending] = useState(false);
-
   const { setIsVoiceRecorderOpen } = useChatWindowContext();
 
-  const [isAudioRecording, setIsAudioRecording] = useState(false);
+  const { status, position, recording } = useVoiceRecording({
+    format,
+    onAbandoned: onRecordingAbandoned,
+    onClosed: () => setIsVoiceRecorderOpen(false),
+  });
 
-  const [recorderData, setRecorderData] = useState<RecordBackType | undefined>(undefined);
+  const isOpen = status === 'recording' || status === 'paused';
+  const canSend = isOpen && position >= MIN_RECORDING_MS;
+  const color = isPrivate ? 'bg-amber-700' : 'bg-blue-800';
 
-  useEffect(() => {
-    const requestAndroidPermission = async () => {
-      try {
-        const grants = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-        );
+  const deleteRecording = () => recording.current?.discard();
 
-        if (grants === PermissionsAndroid.RESULTS.GRANTED) {
-          addRecorderListener();
-        } else {
-          return;
-        }
-      } catch (err) {
-        console.warn(err);
-        return;
-      }
-    };
-    const addRecorderListener = () => {
-      ARPlayer.addRecordBackListener((recordingMeta: RecordBackType) => {
-        setRecorderData(recordingMeta);
-      });
-      const dirs = ReactNativeBlobUtil.fs.dirs;
-      const path = Platform.select({
-        ios: `audio-${localRecordedAudioCacheFilePaths.length}.m4a`,
-        android: `${dirs.CacheDir}/audio-${localRecordedAudioCacheFilePaths.length}.aac`,
-      });
-
-      ARPlayer.startRecorder(path, {
-        AVFormatIDKeyIOS: AVEncodingOption.aac,
-        AVNumberOfChannelsKeyIOS: 2,
-        AVSampleRateKeyIOS: 44100,
-        AudioSourceAndroid: 1, // MIC
-        OutputFormatAndroid: 6, // AAC_ADTS
-        AudioEncoderAndroid: 3, // AAC
-        AudioSamplingRateAndroid: 16000,
-        AudioEncodingBitRateAndroid: 128000,
-        AudioChannelsAndroid: 2,
-      })
-        .then((value: string) => {
-          if (value) {
-            setIsAudioRecording(true);
-          }
-        })
-        .catch(error => {
-          Alert.alert(
-            'Error preparing audio file',
-            error instanceof Error ? error.message : String(error),
-          );
-          deleteRecorder();
-        });
-    };
-    if (Platform.OS === 'android') {
-      requestAndroidPermission();
-    } else {
-      addRecorderListener();
+  const sendRecording = async () => {
+    try {
+      const audioFile = await recording.current?.finish();
+      if (audioFile) onRecordingComplete(audioFile);
+    } catch (error) {
+      Sentry.captureException(error);
+      Alert.alert(i18n.t('CONVERSATION.VOICE_RECORDER.SEND_ERROR'));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Android cuts the microphone once the phone locks, so keep the screen on while recording.
-  useEffect(() => {
-    if (!isAudioRecording) return;
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(Sentry.captureException);
-    return () => {
-      deactivateKeepAwake(KEEP_AWAKE_TAG).catch(Sentry.captureException);
-    };
-  }, [isAudioRecording]);
-
-  const deleteRecorder = async () => {
-    await ARPlayer.stopRecorder();
-    setIsVoiceRecorderOpen(false);
   };
 
-  const createAudioFile = async (value: string) => {
-    const cleanPath =
-      Platform.select({
-        ios: value.replace('file://', ''),
-        android: value.replace(/\/\/+/g, '/'),
-      }) || value;
-    let finalPath = cleanPath;
-    const stats = await ReactNativeBlobUtil.fs.stat(finalPath);
+  const toggleRecording = () =>
+    status === 'recording' ? recording.current?.pause() : recording.current?.resume();
 
-    if (Platform.OS === 'android') {
-      return {
-        uri: finalPath,
-        originalPath: finalPath,
-        type: 'audio/aac',
-        fileName: `audio-${localRecordedAudioCacheFilePaths.length}.aac`,
-        name: `audio-${localRecordedAudioCacheFilePaths.length}.aac`,
-        fileSize: stats.size,
-      };
-    }
-
-    const finalExtension = audioFormat === 'audio/wav' ? 'wav' : 'm4a';
-
-    if (audioFormat === 'audio/wav') {
-      finalPath = await convertAacToWav(cleanPath);
-      finalPath = finalPath.replace('file://', '');
-    }
-
-    const audioFile = {
-      uri: Platform.OS === 'ios' ? `file://${finalPath}` : finalPath,
-      originalPath: finalPath,
-      type: audioFormat,
-      fileName: `audio-${localRecordedAudioCacheFilePaths.length}.${finalExtension}`,
-      name: `audio-${localRecordedAudioCacheFilePaths.length}.${finalExtension}`,
-      fileSize: stats.size,
-    };
-
-    return audioFile;
-  };
-
-  const sendRecordedMessage = () => {
-    if (isSending) return;
-    setIsSending(true);
-    ARPlayer.stopRecorder()
-      .then(async value => {
-        try {
-          const audioFile = await createAudioFile(value);
-          dispatch(addNewCachePath(audioFile.originalPath));
-          setIsVoiceRecorderOpen(false);
-          onRecordingComplete(audioFile);
-        } catch (error) {
-          Sentry.captureException(error);
-          Alert.alert(
-            'Error preparing audio file',
-            error instanceof Error ? error.message : String(error),
-          );
-        }
-      })
-      .catch(e => {
-        console.error('Recording error:', e);
-        Alert.alert('Recording Error', e.toString());
-      })
-      .finally(() => {
-        setIsSending(false);
-      });
-  };
-
-  const toggleRecorder = async () => {
-    if (isAudioRecording) {
-      await ARPlayer.pauseRecorder();
-    } else {
-      await ARPlayer.resumeRecorder();
-    }
-
-    setIsAudioRecording(!isAudioRecording);
-  };
+  const label = [
+    isPrivate && i18n.t('CONVERSATION.VOICE_RECORDER.PRIVATE_NOTE'),
+    status === 'paused' && i18n.t('CONVERSATION.VOICE_RECORDER.PAUSED'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Animated.View
@@ -238,41 +103,56 @@ export const AudioRecorder = ({
         `max-h-[${TEXT_INPUT_CONTAINER_HEIGHT}px]`,
       )}>
       <Pressable
-        onPress={deleteRecorder}
+        onPress={deleteRecording}
+        accessibilityLabel={i18n.t('CONVERSATION.VOICE_RECORDER.DELETE')}
         style={tailwind.style('h-10 w-10 flex items-center justify-center')}>
         <Icon icon={<Trash />} size={28} />
       </Pressable>
       <Animated.View
         style={tailwind.style(
-          'bg-blue-800 px-3 py-[7px] rounded-2xl min-h-9 flex flex-row items-center justify-between mx-1.5',
+          'px-3 py-[7px] rounded-2xl min-h-9 flex flex-row items-center justify-between mx-1.5',
+          color,
           `w-[${RecorderSegmentWidth}px]`,
         )}>
-        <Pressable onPress={toggleRecorder} hitSlop={12}>
-          {isAudioRecording ? (
-            <Animated.View>
-              <Icon icon={<PauseIcon fill={'white'} />} />
-            </Animated.View>
-          ) : (
-            <Animated.View>
-              <Icon icon={<PlayIcon fill={'white'} />} />
-            </Animated.View>
+        <Pressable
+          onPress={toggleRecording}
+          disabled={!isOpen}
+          accessibilityLabel={i18n.t(
+            status === 'paused'
+              ? 'CONVERSATION.VOICE_RECORDER.RESUME'
+              : 'CONVERSATION.VOICE_RECORDER.PAUSE',
           )}
+          hitSlop={12}>
+          <Icon
+            icon={status === 'paused' ? <PlayIcon fill="white" /> : <PauseIcon fill="white" />}
+          />
         </Pressable>
+        {label ? (
+          <Animated.Text
+            numberOfLines={1}
+            style={tailwind.style(
+              'flex-1 px-3 text-xs leading-[14px] font-inter-420-20 tracking-[0.32px] text-whiteA-A12',
+            )}>
+            {label}
+          </Animated.Text>
+        ) : null}
         <Animated.Text
           style={tailwind.style(
             'text-xs leading-[14px] font-inter-420-20 tracking-[0.32px] text-whiteA-A12',
           )}>
-          {millisecondsToTimeString(recorderData?.currentPosition)}
+          {millisecondsToTimeString(position)}
         </Animated.Text>
       </Animated.View>
       <Pressable
-        disabled={isSending}
-        onPress={sendRecordedMessage}
-        style={tailwind.style('h-10 w-10 flex items-center justify-center')}>
+        disabled={!canSend}
+        onPress={sendRecording}
+        accessibilityLabel={i18n.t('CONVERSATION.VOICE_RECORDER.SEND')}
+        style={tailwind.style(
+          'h-10 w-10 flex items-center justify-center',
+          canSend ? '' : 'opacity-40',
+        )}>
         <Animated.View
-          style={tailwind.style(
-            'flex items-center justify-center h-7 w-7 rounded-full bg-blue-800',
-          )}>
+          style={tailwind.style('flex items-center justify-center h-7 w-7 rounded-full', color)}>
           <Icon icon={<SendIcon />} size={16} />
         </Animated.View>
       </Pressable>

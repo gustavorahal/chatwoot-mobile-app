@@ -115,6 +115,8 @@ export type MessageContentAttributes = {
 
 export interface Message {
   id: number;
+  // Only on messages written in this app
+  accountId?: number;
   attachments: ImageMetadata[];
   content: string;
   contentAttributes?: MessageContentAttributes | null;

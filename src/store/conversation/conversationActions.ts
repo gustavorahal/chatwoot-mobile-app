@@ -41,6 +41,18 @@ import {
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { Platform } from 'react-native';
+import type { AppThunk, RootState } from '@/store';
+import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
+import type { AccountScopedRequestConfig } from '@/services/APIService';
+
+// Without a limit, an upload on a dead connection stays in progress and cannot be retried.
+const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+
+const getSendMessageConfig = ({ file, accountId }: PendingMessage): AccountScopedRequestConfig => ({
+  accountId,
+  timeout: file ? UPLOAD_TIMEOUT_MS : undefined,
+  headers: { 'Content-Type': getSendMessageContentType(file) },
+});
 
 const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
   if (!file) return 'application/json';
@@ -92,9 +104,12 @@ export const conversationActions = {
   ),
   sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload>(
     'conversations/sendMessage',
-    async (sendMessagePayload, { dispatch, rejectWithValue }) => {
+    async (sendMessagePayload, { dispatch, getState, rejectWithValue }) => {
       const { conversationId } = sendMessagePayload;
-      const pendingMessage = createPendingMessage(sendMessagePayload);
+      const pendingMessage = createPendingMessage({
+        accountId: selectCurrentUserAccountId(getState() as RootState),
+        ...sendMessagePayload,
+      });
 
       try {
         dispatch({
@@ -105,14 +120,11 @@ export const conversationActions = {
           },
         });
         const payload = buildCreatePayload(pendingMessage);
-        const { file } = sendMessagePayload;
-        const contentType = getSendMessageContentType(file);
-
-        const response = await ConversationService.sendMessage(conversationId, payload, {
-          headers: {
-            'Content-Type': contentType,
-          },
-        });
+        const response = await ConversationService.sendMessage(
+          conversationId,
+          payload,
+          getSendMessageConfig(pendingMessage),
+        );
 
         const camelCaseMessage = transformMessage(response);
 
@@ -120,6 +132,7 @@ export const conversationActions = {
           type: 'conversation/addOrUpdateMessage',
           payload: {
             ...camelCaseMessage,
+            accountId: pendingMessage.accountId,
             status: MESSAGE_STATUS.SENT,
           },
         });
@@ -144,6 +157,17 @@ export const conversationActions = {
       }
     },
   ),
+  /** Keeps a message in its conversation, ready to be sent with a retry. */
+  saveUnsentMessage:
+    (payload: SendMessagePayload): AppThunk =>
+    (dispatch, getState) => {
+      const isSignedIn = !!selectUserId(getState());
+      if (!isSignedIn) return;
+      dispatch({
+        type: 'conversation/addOrUpdateMessage',
+        payload: { ...createPendingMessage(payload), status: MESSAGE_STATUS.FAILED },
+      });
+    },
   retryMessage: createAsyncThunk<SendMessageAPIResponse, Message>(
     'conversations/retryMessage',
     async (failedMessage, { dispatch, rejectWithValue }) => {
@@ -166,11 +190,11 @@ export const conversationActions = {
         } else {
           const pendingMessage = failedMessage as unknown as PendingMessage;
           const payload = buildCreatePayload(pendingMessage);
-          response = await ConversationService.sendMessage(conversationId, payload, {
-            headers: {
-              'Content-Type': getSendMessageContentType(pendingMessage.file),
-            },
-          });
+          response = await ConversationService.sendMessage(
+            conversationId,
+            payload,
+            getSendMessageConfig(pendingMessage),
+          );
         }
 
         const camelCaseMessage = transformMessage(response);
@@ -179,6 +203,7 @@ export const conversationActions = {
           type: 'conversation/addOrUpdateMessage',
           payload: {
             ...camelCaseMessage,
+            accountId: failedMessage.accountId,
             status: MESSAGE_STATUS.SENT,
           },
         });

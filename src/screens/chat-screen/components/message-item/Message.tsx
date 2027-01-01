@@ -38,6 +38,7 @@ import i18n from '@/i18n';
 import Clipboard from '@react-native-clipboard/clipboard';
 import { CopyIcon, Trash, ReplyIcon, TranslateIcon } from '@/svg-icons';
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
+import { removeUnsentMessage } from '@/store/conversation/conversationSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
 import { MenuOption, MessageMenu } from '../message-menu';
 import { View, Text } from 'react-native';
@@ -402,7 +403,13 @@ export const MessageComponent = (props: MessageComponentProps) => {
     }
   };
 
-  const handleDeleteMessage = async (messageId: number) => {
+  const handleDeleteMessage = async ({ id: messageId, echoId }: Message) => {
+    const isUnsent = typeof messageId === 'string' && messageId === echoId;
+    if (isUnsent) {
+      dispatch(removeUnsentMessage({ conversationId, id: messageId }));
+      showToast({ message: i18n.t('CONVERSATION.DELETE_MESSAGE_SUCCESS') });
+      return;
+    }
     await dispatch(conversationActions.deleteMessage({ conversationId, messageId }));
     showToast({ message: i18n.t('CONVERSATION.DELETE_MESSAGE_SUCCESS') });
   };
@@ -485,11 +492,11 @@ export const MessageComponent = (props: MessageComponentProps) => {
       });
     }
 
-    if (hasAttachments || hasText) {
+    if ((hasAttachments || hasText) && messageStatus !== MESSAGE_STATUS.PROGRESS) {
       menuOptions.push({
         title: i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.DELETE_MESSAGE'),
         icon: <Trash />,
-        handleOnPressMenuOption: () => handleDeleteMessage(message.id),
+        handleOnPressMenuOption: () => handleDeleteMessage(message),
         destructive: true,
       });
     }

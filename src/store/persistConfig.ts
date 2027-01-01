@@ -4,12 +4,15 @@ import type { Reducer } from '@reduxjs/toolkit';
 import { getStoredState, persistReducer, type PersistedState } from 'redux-persist';
 import authSlice from '@/store/auth/authSlice';
 import settingsSlice from '@/store/settings/settingsSlice';
+import unsentMessagesSlice, {
+  failInterruptedMessages,
+} from '@/store/conversation/unsentMessagesSlice';
 import { repairPersistedWebSocketUrl } from '@/store/settings/settingsUtils';
 
 export const ROOT_PERSIST_KEY = 'Root';
 export const ROOT_PERSIST_VERSION = 2;
 
-export const SESSION_SLICES = ['auth', 'settings'] as const;
+export const SESSION_SLICES = ['auth', 'settings', 'unsentMessages'] as const;
 type SessionSlice = (typeof SESSION_SLICES)[number];
 
 let rootRead: Promise<string | null> | undefined;
@@ -90,4 +93,10 @@ export const persistedSettingsSlice = persistSessionReducer(
   'settings',
   settingsSlice,
   repairPersistedWebSocketUrl,
+);
+
+export const persistedUnsentMessagesSlice = persistSessionReducer(
+  'unsentMessages',
+  unsentMessagesSlice,
+  failInterruptedMessages,
 );

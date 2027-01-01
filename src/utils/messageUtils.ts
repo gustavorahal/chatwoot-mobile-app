@@ -1,4 +1,4 @@
-import { MESSAGE_TYPES, MESSAGE_STATUS, SENDER_TYPES } from '@/constants';
+import { ATTACHMENT_TYPES, MESSAGE_TYPES, MESSAGE_STATUS, SENDER_TYPES } from '@/constants';
 import { SendMessagePayload } from '@/store/conversation/conversationTypes';
 import type { PendingMessage, MessageBuilderPayload } from '@/store/conversation/conversationTypes';
 import type { Message } from '@/types';
@@ -18,7 +18,11 @@ export const createPendingMessage = (data: SendMessagePayload): PendingMessage =
   const tempMessageId = getUuid();
 
   const { message, file, sender } = data;
-  const tempAttachments = [{ id: tempMessageId }];
+  // With its type and location, a recording that fails to send can still be played.
+  const playableSource = file?.isVoiceMessage
+    ? { fileType: ATTACHMENT_TYPES.AUDIO, dataUrl: file.uri }
+    : {};
+  const tempAttachments = [{ id: tempMessageId, ...playableSource }];
   const pendingMessage = {
     ...data,
     content: message || null,
@@ -93,6 +97,9 @@ export const buildCreatePayload = (data: PendingMessage): MessageBuilderPayload 
       name: file.fileName,
       type: file.type,
     });
+    if (file.isVoiceMessage) {
+      payload.append('is_voice_message', 'true');
+    }
     payload.append('private', isPrivate.toString());
     payload.append('echo_id', echoId);
     payload.append('cc_emails', ccEmails || '');

@@ -26,6 +26,18 @@ let cutOff = false;
 // Interrupted playback can report premature completion.
 const CUT_OFF_GAP_MS = 1500;
 
+const playbackStartListeners = new Set<() => unknown>();
+
+/** Runs the listener, and waits for it, before any playback starts. Returns the unsubscribe. */
+export const onPlaybackStart = (listener: () => unknown) => {
+  playbackStartListeners.add(listener);
+  return () => {
+    playbackStartListeners.delete(listener);
+  };
+};
+
+const announcePlayback = () => Promise.all([...playbackStartListeners].map(listener => listener()));
+
 const play = async (path: string, from = 0) => {
   cutOff = false;
   const player = new AudioRecorderPlayer();
@@ -66,6 +78,7 @@ const releasePlayer = async (player: AudioRecorderPlayer) => {
 };
 
 export const startPlayer = async (path: string, callback: Callback) => {
+  await announcePlayback();
   if (currentPath === undefined) {
     currentPath = path;
     currentCallback = callback;
@@ -99,6 +112,7 @@ export const pausePlayer = async () => {
 };
 
 export const resumePlayer = async () => {
+  await announcePlayback();
   if (!audioRecorderPlayer && currentPath && cutOff) {
     await play(currentPath, currentPosition);
   } else {
