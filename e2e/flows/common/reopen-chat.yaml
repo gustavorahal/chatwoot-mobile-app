@@ -1,0 +1,8 @@
+# Closes the app as Android does, without warning, and goes back to the chat with Ana.
+appId: ${APP_ID}
+---
+- stopApp
+- launchApp
+- tapOn: { id: tab-conversations, waitToSettleTimeoutMs: 500 }
+- tapOn: { text: Ana Cliente, waitToSettleTimeoutMs: 500 }
+- assertVisible: Digite a mensagem

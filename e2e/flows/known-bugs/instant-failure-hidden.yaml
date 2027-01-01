@@ -1,0 +1,8 @@
+# Without a connection a message fails at once. The list then stops before the message.
+appId: ${APP_ID}
+name: A message that fails at once is visible
+---
+- runFlow: ../common/open-chat.yaml
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: mode/fail } }
+- runFlow: { file: ../common/send-text.yaml, env: { TEXT: Falha na hora } }
+- assertVisible: Não enviada

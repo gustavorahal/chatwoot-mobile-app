@@ -1,0 +1,8 @@
+# The login flow takes the screenshots of the login screen.
+appId: ${APP_ID}
+name: Screenshots at each font size
+---
+- runFlow: common/signed-in.yaml
+- runFlow: { file: common/screenshots.yaml, env: { SCALE: '1.0' } }
+- runFlow: { file: common/screenshots.yaml, env: { SCALE: '1.3' } }
+- runFlow: { file: common/screenshots.yaml, env: { SCALE: '1.15' } }

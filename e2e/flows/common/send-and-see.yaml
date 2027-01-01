@@ -1,0 +1,8 @@
+# Sends a message that the socket confirms after DELAY milliseconds.
+appId: ${APP_ID}
+---
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: 'socket-delay/${DELAY}' } }
+- runFlow: { file: send-text.yaml, env: { TEXT: 'Atraso ${DELAY} ms' } }
+- assertVisible:
+    text: Atraso ${DELAY} ms
+    above: Digite a mensagem

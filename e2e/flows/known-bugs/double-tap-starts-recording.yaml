@@ -1,0 +1,9 @@
+# The microphone takes the place of the send button, so the second tap starts a recording.
+appId: ${APP_ID}
+name: A double tap on send does not start a recording
+---
+- runFlow: ../common/open-chat.yaml
+- tapOn: Digite a mensagem
+- inputText: Mensagem de teste
+- doubleTapOn: { id: send-message, delay: 250 }
+- assertVisible: Digite a mensagem

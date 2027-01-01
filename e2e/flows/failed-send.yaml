@@ -1,0 +1,20 @@
+appId: ${APP_ID}
+name: A failed message survives a restart and is sent once on retry
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: mode/fail } }
+# A message that fails at once stays out of sight: see known-bugs/instant-failure-hidden.yaml.
+- runScript: { file: ../scripts/control.js, env: { COMMAND: send-delay/500 } }
+- runFlow: { file: common/send-text.yaml, env: { TEXT: Mensagem que falha } }
+- assertVisible: Não enviada
+- runFlow: common/reopen-chat.yaml
+- assertVisible: Mensagem que falha
+- assertVisible: Não enviada
+- runScript: { file: ../scripts/control.js, env: { COMMAND: mode/ok } }
+- doubleTapOn: Tentar de novo
+- assertNotVisible: Não enviada
+- assertVisible: Mensagem que falha
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: '[{ "text": "Mensagem que falha", "isAccepted": false }, { "text": "Mensagem que falha", "isAccepted": true }]'

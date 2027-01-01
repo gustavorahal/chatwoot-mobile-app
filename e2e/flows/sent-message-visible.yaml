@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+name: A sent message shows at the bottom, whenever the socket confirms it
+---
+- runFlow: common/open-chat.yaml
+- runFlow: { file: common/send-and-see.yaml, env: { DELAY: 2 } }
+- runFlow: { file: common/send-and-see.yaml, env: { DELAY: 8 } }
+- runFlow: { file: common/send-and-see.yaml, env: { DELAY: 40 } }
+- runFlow: { file: common/send-and-see.yaml, env: { DELAY: 150 } }

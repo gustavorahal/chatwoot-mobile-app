@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+name: The 24-hour banner shows only outside the reply window
+---
+- runFlow: common/open-chat.yaml
+- assertNotVisible: .*janela de mensagem de 24 horas.*
+- back
+- tapOn: Bruno Cliente
+- assertVisible: .*janela de mensagem de 24 horas.*

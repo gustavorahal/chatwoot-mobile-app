@@ -1,0 +1,7 @@
+# Starts logged out, on any screen.
+appId: ${APP_ID}
+---
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: 'font-scale/${SCALE}' } }
+- launchApp
+- assertVisible: Acesse sua conta
+- takeScreenshot: login-${SCALE}

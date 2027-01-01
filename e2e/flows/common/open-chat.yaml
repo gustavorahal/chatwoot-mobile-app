@@ -1,0 +1,6 @@
+# Clean server and an app that has just signed in, on the chat with Ana.
+appId: ${APP_ID}
+---
+- runFlow: signed-in.yaml
+- tapOn: { text: Ana Cliente, waitToSettleTimeoutMs: 500 }
+- assertVisible: Digite a mensagem

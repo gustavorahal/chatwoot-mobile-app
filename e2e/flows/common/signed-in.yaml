@@ -1,0 +1,8 @@
+# Clean server and an app that has just signed in, on the list of conversations.
+appId: ${APP_ID}
+---
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: restore-signed-in } }
+- launchApp:
+    permissions: { all: allow }
+- tapOn: { id: tab-conversations, waitToSettleTimeoutMs: 500 }
+- assertVisible: Ana Cliente

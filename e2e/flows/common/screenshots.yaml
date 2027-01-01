@@ -1,0 +1,18 @@
+# Starts logged in, on any screen.
+appId: ${APP_ID}
+---
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: 'font-scale/${SCALE}' } }
+- launchApp
+- tapOn: { id: tab-settings }
+- assertVisible: Preferências
+- takeScreenshot: settings-${SCALE}
+- tapOn: { id: tab-conversations }
+- assertVisible: Ana Cliente
+- takeScreenshot: list-${SCALE}
+- tapOn: Ana Cliente
+- assertVisible: Digite a mensagem
+- takeScreenshot: chat-${SCALE}
+- back
+- tapOn: Bruno Cliente
+- assertVisible: .*janela de mensagem de 24 horas.*
+- takeScreenshot: banner-${SCALE}

@@ -1,0 +1,33 @@
+# Starts with a clean app. The other flows start from the app data that this one saves.
+appId: ${APP_ID}
+name: Login
+---
+- runScript: { file: ../scripts/control.js, env: { COMMAND: reset } }
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- tapOn: Change language|Alterar idioma
+- scrollUntilVisible:
+    element: Portuguese \(Brazil\)
+    speed: 80
+- tapOn: Portuguese \(Brazil\)
+- assertVisible: Acesse sua conta
+- runFlow: { file: common/login-screenshot.yaml, env: { SCALE: '1.0' } }
+- runFlow: { file: common/login-screenshot.yaml, env: { SCALE: '1.3' } }
+- runFlow: { file: common/login-screenshot.yaml, env: { SCALE: '1.15' } }
+- tapOn: Alterar URL
+- tapOn: app.chatwoot.com
+- eraseText: 16
+- inputText: localhost:3999
+- hideKeyboard
+- tapOn: Conectar
+- assertVisible: Você está conectado a localhost:3999.
+- tapOn: { id: login-email }
+- inputText: agente@example.com
+- tapOn: { id: login-password }
+- inputText: senha-falsa-1
+- hideKeyboard
+- tapOn: Entrar
+- tapOn: { id: tab-conversations }
+- assertVisible: Ana Cliente
+- runScript: { file: ../scripts/control.js, env: { COMMAND: save-signed-in } }

@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+name: A voice message is sent once as Ogg, even with a double tap
+---
+- runFlow: common/open-chat.yaml
+- tapOn: { id: record-voice }
+# The tap above waits for the screen to settle, so the timer may already be further.
+- extendedWaitUntil: { visible: '00:(0[2-9]|[1-5]\d)', timeout: 10000 }
+- doubleTapOn: { text: Enviar gravação, delay: 250 }
+# The microphone takes the place of the send button, so the second tap could start a new recording.
+- assertVisible: Digite a mensagem
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: '[{ "conversationId": 1, "isVoice": true, "isPrivate": false, "files": [{ "type": "audio/ogg", "signature": "OggS" }] }]'

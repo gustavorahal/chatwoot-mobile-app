@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: A recording survives the app closing and can still be sent
+---
+- runFlow: common/open-chat.yaml
+- tapOn: { id: record-voice }
+# The tap above waits for the screen to settle, so the timer may already be further.
+- extendedWaitUntil: { visible: '00:(0[3-9]|[1-5]\d)', timeout: 10000 }
+- runFlow: common/reopen-chat.yaml
+- assertVisible: Não enviada
+- tapOn: Tentar de novo
+- assertNotVisible: Não enviada
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: '[{ "conversationId": 1, "isVoice": true, "files": [{ "type": "audio/ogg", "signature": "OggS" }] }]'
