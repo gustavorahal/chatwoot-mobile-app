@@ -14,11 +14,13 @@ const notify = (key: string) => {
   else showToast({ message });
 };
 
+const getDownloads = () => new Directory(Paths.cache, 'received-media');
+
 // Each file gets its own folder, because many are called just "image.jpg".
-const download = (url: string) => {
-  const folder = new Directory(Paths.cache, 'received-media', getUuid());
+const createFolder = () => {
+  const folder = new Directory(getDownloads(), getUuid());
   folder.create({ intermediates: true });
-  return File.downloadFileAsync(url, folder);
+  return folder;
 };
 
 let isBusy = false;
@@ -44,15 +46,22 @@ export const saveToGallery = (urls: string[]) =>
     const { granted } = await MediaLibrary.requestPermissionsAsync(isWriteOnly);
     if (!granted) throw new Error('No permission to save to the gallery');
     for (const url of urls) {
-      const file = await download(url);
-      await MediaLibrary.Asset.create(file.uri);
-      file.parentDirectory.delete();
+      const folder = createFolder();
+      try {
+        const file = await File.downloadFileAsync(url, folder);
+        await MediaLibrary.Asset.create(file.uri);
+      } finally {
+        folder.delete();
+      }
     }
     notify('SAVE_TO_GALLERY_SUCCESS');
   }, 'SAVE_TO_GALLERY_ERROR');
 
 export const shareFile = (url: string) =>
   runOnce(async () => {
-    const file = await download(url);
+    // The other app can still be reading a shared file, so it is only deleted before the next one.
+    const downloads = getDownloads();
+    if (downloads.exists) downloads.delete();
+    const file = await File.downloadFileAsync(url, createFolder());
     await Sharing.shareAsync(file.uri);
   }, 'SHARE_ERROR');

@@ -210,6 +210,7 @@
     "ALL_CONVERSATION_LOADED": "All conversations loaded",
     "ASSIGN": "Assign conversation",
     "FILE_SIZE_LIMIT": "File exceeds the 20MB attachment limit",
+    "ATTACHMENT_LIMIT": "You can send up to %{max} files at a time. Some were left out.",
     "SHARE": "Share conversation",
     "DETAILS": "Details",
     "LABELS": "Conversation labels",

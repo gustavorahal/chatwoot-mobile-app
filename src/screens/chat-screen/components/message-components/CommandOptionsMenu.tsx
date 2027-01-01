@@ -15,7 +15,11 @@ import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppDispatch, useAppSelector } from '@/hooks';
 import type { AppDispatch } from '@/store';
-import { updateAttachments } from '@/store/conversation/sendMessageSlice';
+import {
+  MAX_ATTACHMENTS,
+  selectAttachments,
+  updateAttachments,
+} from '@/store/conversation/sendMessageSlice';
 import { useChatWindowContext, useRefsContext } from '@/context';
 import {
   AttachFileIcon,
@@ -36,7 +40,7 @@ import { selectInboxById } from '@/store/inbox/inboxSelectors';
 export const handleOpenPhotosLibrary = async (dispatch: AppDispatch) => {
   const pickedAssets = await launchImageLibrary({
     quality: 1,
-    selectionLimit: 10,
+    selectionLimit: MAX_ATTACHMENTS,
     mediaType: 'mixed',
     presentationStyle: 'formSheet',
   });
@@ -187,14 +191,20 @@ const TEMPLATES_MENU_OPTION = {
   handlePress: () => {},
 };
 
-export const validateFilesAndSetAttachments = (dispatch: AppDispatch, attachments: Asset[]) => {
-  // A photo that is too large is made smaller when it is sent.
-  const accepted = attachments.filter(({ type, fileSize }) => isPhoto(type) || canUpload(fileSize));
-  if (accepted.length > 0) dispatch(updateAttachments(accepted));
-  if (accepted.length < attachments.length) {
-    showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
-  }
-};
+export const validateFilesAndSetAttachments = (dispatch: AppDispatch, attachments: Asset[]) =>
+  dispatch((_, getState) => {
+    // A photo that is too large is made smaller when it is sent.
+    const accepted = attachments.filter(
+      ({ type, fileSize }) => isPhoto(type) || canUpload(fileSize),
+    );
+    const total = selectAttachments(getState()).length + accepted.length;
+    if (accepted.length > 0) dispatch(updateAttachments(accepted));
+    if (total > MAX_ATTACHMENTS) {
+      showToast({ message: i18n.t('CONVERSATION.ATTACHMENT_LIMIT', { max: MAX_ATTACHMENTS }) });
+    } else if (accepted.length < attachments.length) {
+      showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+    }
+  });
 
 type MenuOptionProps = {
   index: number;

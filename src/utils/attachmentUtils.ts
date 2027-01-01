@@ -41,14 +41,15 @@ export const getDownloadableUrls = (message: Message) => {
 
 /**
  * The server takes the kind of attachment from this content type, not from the file itself. What is
- * not an image, audio or video goes to WhatsApp as a document, which keeps the original file.
+ * not an image, audio or video goes to WhatsApp as a document, which keeps the original file. The
+ * choice only matters there: a private note shows the photo.
  */
 export const toAttachmentFile = (
   { uri, type, fileName, fileSize, isDocument }: PickedFile,
   isForWhatsApp: boolean,
 ): AttachmentFile => ({
   uri: uri ?? '',
-  type: isDocument || !type ? 'application/octet-stream' : type,
+  type: (isDocument && isForWhatsApp) || !type ? 'application/octet-stream' : type,
   fileName: fileName ?? '',
   fileSize,
   isForWhatsApp,
