@@ -54,6 +54,8 @@ export const AppNavigationContainer = () => {
   const linking = {
     prefixes: [installationUrl, SSO_CALLBACK_URL],
     config: {
+      // The tabs hold the socket, so they must be there even when a notification opens the app.
+      initialRouteName: 'Tab' as const,
       screens: {
         ChatScreen: {
           path: 'app/accounts/:accountId/conversations/:conversationId/:primaryActorId?/:primaryActorType?',
@@ -81,7 +83,7 @@ export const AppNavigationContainer = () => {
       let primaryActorType = null;
       let accountId = null;
       const state = getStateFromPath(path, config);
-      const { routes } = state || {};
+      const route = state?.routes.at(-1);
 
       const conversationId = extractConversationIdFromUrl({
         url: path,
@@ -91,8 +93,8 @@ export const AppNavigationContainer = () => {
         return;
       }
 
-      if (routes && routes[0]) {
-        const { params } = routes[0];
+      if (route) {
+        const { params } = route;
         primaryActorId = (params as { primaryActorId?: number })?.primaryActorId;
         primaryActorType = (params as { primaryActorType?: string })?.primaryActorType;
         accountId = (params as { accountId?: number })?.accountId;
@@ -103,6 +105,7 @@ export const AppNavigationContainer = () => {
 
       return {
         routes: [
+          { name: 'Tab' },
           {
             name: 'ChatScreen',
             params: {

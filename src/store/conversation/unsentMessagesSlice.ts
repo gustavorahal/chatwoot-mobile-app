@@ -66,9 +66,11 @@ export const failInterruptedMessages = ({
 }: UnsentMessagesState): UnsentMessagesState => {
   const messages = Object.values(state.messages ?? {}).map(message => ({
     ...message,
-    mayHaveBeenSent: message.mayHaveBeenSent || message.status === MESSAGE_STATUS.PROGRESS,
+    isQueued: false,
+    mayHaveBeenSent:
+      message.mayHaveBeenSent || (message.status === MESSAGE_STATUS.PROGRESS && !message.isQueued),
   }));
-  if (recordingDraft) messages.push({ ...recordingDraft, mayHaveBeenSent: false });
+  if (recordingDraft) messages.push({ ...recordingDraft, isQueued: false, mayHaveBeenSent: false });
   return {
     ...state,
     messages: Object.fromEntries(

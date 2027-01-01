@@ -32,6 +32,8 @@ import type {
   UpdateCustomAttributesResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
+import { File } from 'expo-file-system';
+import { difference, min, range, uniqBy } from 'lodash';
 import { MESSAGE_STATUS } from '@/constants';
 import type { Message } from '@/types';
 import {
@@ -42,10 +44,12 @@ import {
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { rebuildOggFile } from '@/utils/oggOpus';
+import { fitPhoto } from '@/utils/photoFit';
 import { Platform } from 'react-native';
 import type { AppThunk, RootState } from '@/store';
 import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
 import type { AccountScopedRequestConfig } from '@/services/APIService';
+import { openConversationIds } from './openChats';
 
 // Without a limit, a message on a dead connection stays in progress and cannot be retried.
 const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
@@ -65,11 +69,25 @@ const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
 const createMessage = async (pendingMessage: PendingMessage) => {
   const { conversationId, file } = pendingMessage;
   if (file?.isVoiceMessage && file.type === 'audio/ogg') await rebuildOggFile(file.uri);
-  return ConversationService.sendMessage(
-    conversationId,
-    buildCreatePayload(pendingMessage),
-    getSendMessageConfig(pendingMessage),
-  );
+  const message = { ...pendingMessage, file: file && (await fitPhoto(file)) };
+  try {
+    return await ConversationService.sendMessage(
+      conversationId,
+      buildCreatePayload(message),
+      getSendMessageConfig(message),
+    );
+  } finally {
+    // A retry starts again from the original, which stays.
+    if (message.file && message.file.uri !== file?.uri) deleteQuietly(message.file.uri);
+  }
+};
+
+const deleteQuietly = (uri: string) => {
+  try {
+    new File(uri).delete();
+  } catch {
+    // The system can clear the cache first.
+  }
 };
 
 /** The server can confirm a message over the socket while its own answer gets lost. */
@@ -80,14 +98,85 @@ const isBeingSent = (state: RootState, { conversationId, id }: Message) =>
   state.conversations.entities[conversationId]?.messages.find(message => message.id === id)
     ?.status === MESSAGE_STATUS.PROGRESS;
 
+/** Android reports a file that it cannot open in the same way as a lost connection. */
+const isReadable = (file: PendingMessage['file']) => !file || new File(file.uri).exists;
+
 const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
+
+const CONVERSATIONS_PAGE_SIZE = 20;
+
+const isLastPage = ({ conversations }: ConversationListResponse) =>
+  conversations.length < CONVERSATIONS_PAGE_SIZE;
+
+const refreshConversationList = async (
+  { page: lastPage, ...payload }: ConversationPayload,
+  getState: () => RootState,
+): Promise<ConversationListResponse> => {
+  const heldIds = getState().conversations.ids;
+  const pages = await Promise.all(
+    range(1, lastPage + 1).map(page => ConversationService.getConversations({ ...payload, page })),
+  );
+  const conversations = uniqBy(
+    pages.flatMap(page => page.conversations),
+    'id',
+  );
+  const openIds = openConversationIds();
+  const fetchedIds = conversations.map(({ id }) => id);
+  return {
+    conversations,
+    meta: pages[0].meta,
+    openIds,
+    goneIds: difference(heldIds, fetchedIds, openIds),
+    isLastPage: isLastPage(pages[lastPage - 1]),
+  };
+};
+
+const LATEST_PAGE_SIZE = 20;
+const RANGE_PAGE_SIZE = 1000;
+
+/**
+ * Fetches the latest messages and everything from the oldest loaded one, so no hole is left. When
+ * that is too much, only the latest messages stay.
+ */
+const refreshMessages = async (
+  conversationId: number,
+  getState: () => RootState,
+): Promise<MessagesResponse> => {
+  const getHeld = () =>
+    (getState().conversations.entities[conversationId]?.messages ?? []).filter(
+      message => !isUnsentMessage(message),
+    );
+  const getIds = (messages: Message[]) => messages.map(({ id }) => id);
+
+  const heldBefore = new Set(getHeld());
+  const latest = await ConversationService.fetchPreviousMessages({ conversationId });
+  const beforeId = min(getIds(latest.messages)) ?? 0;
+  const afterId = min(getIds(getHeld())) ?? beforeId;
+  const older =
+    afterId < beforeId
+      ? await ConversationService.fetchPreviousMessages({ conversationId, afterId, beforeId })
+      : undefined;
+  const isTooMuch = !!older && older.messages.length >= RANGE_PAGE_SIZE;
+  const messages = older && !isTooMuch ? [...older.messages, ...latest.messages] : latest.messages;
+
+  // What the socket brought during the requests is newer than their answers.
+  const updatedMeanwhile = new Set(getIds(getHeld().filter(message => !heldBefore.has(message))));
+  return {
+    ...latest,
+    messages: messages.filter(({ id }) => !updatedMeanwhile.has(id)),
+    hasOlderMessages: latest.messages.length >= LATEST_PAGE_SIZE,
+    dropsBeforeId: isTooMuch ? beforeId : undefined,
+  };
+};
 
 export const conversationActions = {
   fetchConversations: createAsyncThunk<ConversationListResponse, ConversationPayload>(
     'conversations/fetchConversations',
-    async (payload, { rejectWithValue }) => {
+    async ({ refresh, ...payload }, { getState, rejectWithValue }) => {
       try {
-        return await ConversationService.getConversations(payload);
+        if (refresh) return await refreshConversationList(payload, getState as () => RootState);
+        const response = await ConversationService.getConversations(payload);
+        return { ...response, openIds: openConversationIds(), isLastPage: isLastPage(response) };
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {
@@ -113,8 +202,11 @@ export const conversationActions = {
   ),
   fetchPreviousMessages: createAsyncThunk<MessagesResponse, MessagesPayload>(
     'conversations/fetchPreviousMessages',
-    async (payload, { rejectWithValue }) => {
+    async (payload, { getState, rejectWithValue }) => {
       try {
+        if (payload.beforeId == null && payload.afterId == null) {
+          return await refreshMessages(payload.conversationId, getState as () => RootState);
+        }
         return await ConversationService.fetchPreviousMessages(payload);
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
@@ -125,13 +217,16 @@ export const conversationActions = {
       }
     },
   ),
-  sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload>(
+  sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload | PendingMessage>(
     'conversations/sendMessage',
-    async (sendMessagePayload, { dispatch, getState, rejectWithValue }) => {
-      const pendingMessage = createPendingMessage({
-        accountId: selectCurrentUserAccountId(getState() as RootState),
-        ...sendMessagePayload,
-      });
+    async (message, { dispatch, getState, rejectWithValue }) => {
+      const pendingMessage =
+        'echoId' in message
+          ? message
+          : createPendingMessage({
+              accountId: selectCurrentUserAccountId(getState() as RootState),
+              ...message,
+            });
 
       try {
         dispatch({
@@ -177,6 +272,48 @@ export const conversationActions = {
       }
     },
   ),
+  /**
+   * Sends one message at a time, so that the server keeps their order. Without an answer from the
+   * server the others would fail too, so they are left ready to be retried.
+   */
+  sendMessages:
+    (payloads: SendMessagePayload[]): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+      const accountId = selectCurrentUserAccountId(getState());
+      const queue = payloads.map(payload => createPendingMessage({ accountId, ...payload }));
+      for (let index = 0; index < queue.length; index += 1) {
+        const wasForgottenOnLogout = index > 0 && isConfirmed(getState(), queue[index]);
+        if (wasForgottenOnLogout) return;
+        // Stored while they wait, so that none is lost if the app closes. The new time keeps them
+        // below the ones already sent.
+        const createdAt = Math.floor(Date.now() / 1000);
+        queue.slice(index).forEach(message =>
+          dispatch({
+            type: 'conversation/addOrUpdateMessage',
+            payload: { ...message, createdAt, isQueued: true },
+          }),
+        );
+        const result = await dispatch(
+          conversationActions.sendMessage({ ...queue[index], createdAt }),
+        );
+        const gotNoAnswer =
+          conversationActions.sendMessage.rejected.match(result) &&
+          result.error.name === 'AxiosError' &&
+          isReadable(queue[index].file);
+        if (gotNoAnswer) {
+          queue
+            .slice(index + 1)
+            .filter(message => !isConfirmed(getState(), message))
+            .forEach(message =>
+              dispatch({
+                type: 'conversation/addOrUpdateMessage',
+                payload: { ...message, createdAt, status: MESSAGE_STATUS.FAILED },
+              }),
+            );
+          return;
+        }
+      }
+    },
   /** Keeps a message in its conversation, ready to be sent with a retry. */
   saveUnsentMessage:
     (payload: SendMessagePayload): AppThunk =>

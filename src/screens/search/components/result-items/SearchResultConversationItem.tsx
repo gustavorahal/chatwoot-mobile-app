@@ -11,6 +11,7 @@ import { IOS_DESIGN, IOS_LIST_TEXT, useScaleAnimation } from '@/utils';
 import { getChannelIcon } from '@/utils/getChannelIcon';
 import { LastActivityTime } from '@/screens/conversations/components/conversation-item/LastActivityTime';
 import { ConversationId } from '@/screens/conversations/components/conversation-item/ConversationId';
+import i18n from '@/i18n';
 
 // Search API returns extra fields not present in the base Conversation type
 type SearchConversation = Conversation & {
@@ -47,9 +48,13 @@ export const SearchResultConversationItem = ({
   const createdAt = conversation.createdAt;
 
   const infoItems = [
-    { label: 'From', value: contactName, show: !!contactName },
-    { label: 'Email', value: contactEmail, show: !!contactEmail },
-    { label: 'Email Subject', value: emailSubject, show: !!emailSubject },
+    { label: i18n.t('CONVERSATION.EMAIL_HEADER.FROM'), value: contactName, show: !!contactName },
+    {
+      label: i18n.t('CONVERSATION.EMAIL_HEADER.FULL_EMAIL_TITLE'),
+      value: contactEmail,
+      show: !!contactEmail,
+    },
+    { label: i18n.t('SEARCH.EMAIL_SUBJECT'), value: emailSubject, show: !!emailSubject },
   ].filter(item => item.show);
 
   const { animatedStyle, handlers } = useScaleAnimation();

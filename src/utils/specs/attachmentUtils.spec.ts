@@ -1,6 +1,6 @@
 import { ATTACHMENT_TYPES } from '@/constants';
-import type { ImageMetadata } from '@/types';
-import { groupAttachmentsByType } from '../attachmentUtils';
+import type { ImageMetadata, Message } from '@/types';
+import { getDownloadableUrls, groupAttachmentsByType } from '../attachmentUtils';
 
 const attachment = (fileType: string, dataUrl: string | null, id: number) =>
   ({ fileType, dataUrl, id }) as unknown as ImageMetadata;
@@ -37,5 +37,25 @@ describe('groupAttachmentsByType', () => {
     const image = attachment(ATTACHMENT_TYPES.IMAGE, 'https://cdn/2.png', 2);
 
     expect(groupAttachmentsByType([video, image]).media).toEqual([image, video]);
+  });
+});
+
+describe('getDownloadableUrls', () => {
+  const attachments = [
+    attachment(ATTACHMENT_TYPES.FILE, 'https://cdn/quote.pdf', 1),
+    attachment(ATTACHMENT_TYPES.IMAGE, 'https://cdn/photo.jpg', 2),
+    attachment(ATTACHMENT_TYPES.IMAGE, null, 3),
+  ];
+
+  it('saves photos to the gallery and shares every file', () => {
+    expect(getDownloadableUrls({ id: 1, attachments } as Message)).toEqual({
+      gallery: ['https://cdn/photo.jpg'],
+      all: ['https://cdn/photo.jpg', 'https://cdn/quote.pdf'],
+    });
+  });
+
+  it('offers nothing for a message that is not on the server yet', () => {
+    const unsent = { id: 'local', echoId: 'local', attachments } as unknown as Message;
+    expect(getDownloadableUrls(unsent)).toEqual({ gallery: [], all: [] });
   });
 });

@@ -1,4 +1,7 @@
+import { AppState, type NativeEventSubscription } from 'react-native';
+import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import { ActionCable, Cable } from '@kesha-antonov/react-native-action-cable';
+import { isOffline } from './networkUtils';
 
 const cable = new Cable({});
 const channelName = 'RoomChannel';
@@ -9,11 +12,15 @@ export interface ActionCableEvent<T = unknown> {
   data: T;
 }
 
-class BaseActionCableConnector {
+abstract class BaseActionCableConnector {
   protected events: { [key: string]: (data: unknown) => void };
   protected accountId: number;
   private consumer: ReturnType<typeof ActionCable.createConsumer>;
   private presenceInterval: ReturnType<typeof setInterval>;
+  private appStateSubscription: NativeEventSubscription;
+  private unsubscribeFromNetwork: () => void;
+  // The type of network in use, or null when offline
+  private network?: string | null;
 
   constructor(pubSubToken: string, webSocketUrl: string, accountId: number, userId: number) {
     const connectActionCable = ActionCable.createConsumer(webSocketUrl);
@@ -46,10 +53,20 @@ class BaseActionCableConnector {
     this.presenceInterval = setInterval(() => {
       cable.channel(channelName).perform('update_presence');
     }, PRESENCE_INTERVAL);
+
+    this.appStateSubscription = AppState.addEventListener('change', state => {
+      if (state === 'active') this.onEventsMissed();
+    });
+    this.unsubscribeFromNetwork = NetInfo.addEventListener(this.handleNetworkChange);
   }
+
+  /** Called when events may have been lost, because the socket does not send them again. */
+  protected abstract onEventsMissed(reason?: { hasNetworkChanged: boolean }): void;
 
   disconnect = (): void => {
     clearInterval(this.presenceInterval);
+    this.appStateSubscription.remove();
+    this.unsubscribeFromNetwork();
     this.consumer.disconnect();
   };
 
@@ -72,6 +89,18 @@ class BaseActionCableConnector {
 
   private handleConnected = (): void => {
     console.log('Connected to ActionCable');
+    this.onEventsMissed();
+  };
+
+  private handleNetworkChange = (state: NetInfoState): void => {
+    const network = isOffline(state) ? null : state.type;
+    const hasNetworkChanged =
+      this.network !== undefined && network !== null && network !== this.network;
+    this.network = network;
+    if (!hasNetworkChanged) return;
+    // The socket of the previous network still looks open, and noticing takes up to 30 seconds.
+    this.consumer.connection.reopen();
+    this.onEventsMissed({ hasNetworkChanged });
   };
 
   private handleDisconnected = (): void => {

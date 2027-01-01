@@ -77,7 +77,10 @@
     "expo-glass-effect": "~57.0.4",
     "expo-haptics": "~57.0.1",
     "expo-image": "~57.0.1",
+    "expo-image-manipulator": "~57.0.23",
     "expo-keep-awake": "~57.0.1",
+    "expo-media-library": "~57.0.6",
+    "expo-sharing": "~57.0.27",
     "expo-splash-screen": "~57.0.4",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.1",
@@ -196,7 +199,8 @@
       "react-native-modal": "patches/react-native-modal.patch",
       "expo-modules-jsi@57.0.3": "patches/expo-modules-jsi@57.0.3.patch",
       "react-native-reanimated@4.5.5": "patches/react-native-reanimated@4.5.5.patch",
-      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch"
+      "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch",
+      "@nandorojo/galeria@3.0.3": "patches/@nandorojo__galeria@3.0.3.patch"
     },
     "overrides": {
       "@expo/dom-webview": "57.0.1",

@@ -19,6 +19,7 @@ declare class ChatwootCallsModule extends NativeModule<ChatwootCallsModuleEvents
   stopRingback?(): void;
   takePendingCallAction?(callSid: string | null): string | null;
   cancelCallNotification?(keepRinging?: string[]): void;
+  clearDeliveredNotifications?(): void;
   reportCallState?(state: NativeCallState, callSid: string | null): void;
   startOngoingCall?(
     callSid: string,

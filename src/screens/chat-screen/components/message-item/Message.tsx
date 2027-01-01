@@ -36,11 +36,13 @@ import {
 } from '@/constants';
 import i18n from '@/i18n';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { CopyIcon, Trash, ReplyIcon, TranslateIcon } from '@/svg-icons';
+import { CopyIcon, Trash, ReplyIcon, SaveIcon, ShareIcon, TranslateIcon } from '@/svg-icons';
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
 import { removeUnsentMessage } from '@/store/conversation/conversationSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
 import { isUnsentMessage } from '@/utils/messageUtils';
+import { getDownloadableUrls } from '@/utils/attachmentUtils';
+import { saveToGallery, shareFile } from '@/utils/receivedMedia';
 import { MenuOption, MessageMenu } from '../message-menu';
 import { Alert, View, Text } from 'react-native';
 import { useContainerWidth } from '@/context';
@@ -49,6 +51,7 @@ import { useTargetMessageAnimation } from './useTargetMessageAnimation';
 import { useMessageEntrance } from './useMessageEntrance';
 import { BubbleTail } from './BubbleTail';
 import { CaptainAvatar } from './CaptainAvatar';
+import { getMessageOrientation, shouldShowSenderAvatar } from './messageOrientation';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsInDetailPane } from '@/navigation/split/SplitViewContext';
 
@@ -195,7 +198,7 @@ const MessageWrapper = ({
     : !shouldGroupWithPrevious && shouldShowAvatar;
   const isIndented = IOS_DESIGN
     ? shouldShowAvatar && !!item.sameSenderAsBelow
-    : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
+    : shouldShowAvatar && shouldGroupWithPrevious;
   const isRight = orientation === ORIENTATION.RIGHT;
   const bubbleClass = tailwind.isDark
     ? variant === MESSAGE_VARIANTS.EMAIL
@@ -510,6 +513,25 @@ export const MessageComponent = (props: MessageComponentProps) => {
       });
     }
 
+    const downloadable = getDownloadableUrls(message);
+    if (downloadable.gallery.length > 0) {
+      menuOptions.push({
+        title: i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.SAVE_TO_GALLERY'),
+        icon: <SaveIcon />,
+        handleOnPressMenuOption: () => saveToGallery(downloadable.gallery),
+        destructive: false,
+      });
+    }
+    downloadable.all.forEach((url, index, { length }) => {
+      const title = i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.SHARE');
+      menuOptions.push({
+        title: length > 1 ? `${title} (${index + 1})` : title,
+        icon: <ShareIcon />,
+        handleOnPressMenuOption: () => shareFile(url),
+        destructive: false,
+      });
+    });
+
     if ((hasAttachments || hasText) && messageStatus !== MESSAGE_STATUS.PROGRESS) {
       menuOptions.push({
         title: i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.DELETE_MESSAGE'),
@@ -522,11 +544,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
     return menuOptions;
   };
 
-  const shouldShowAvatar = () => {
-    if (messageType === MESSAGE_TYPES.ACTIVITY) return false;
-    if (orientation() === ORIENTATION.RIGHT && !IOS_DESIGN) return false;
-    return true;
-  };
+  const shouldShowAvatar = () => shouldShowSenderAvatar(messageType, !IOS_DESIGN && isMyMessage());
 
   const isMyMessage = () => {
     if (status === MESSAGE_STATUS.PROGRESS && messageType === MESSAGE_TYPES.OUTGOING) {
@@ -546,20 +564,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
     );
   };
 
-  const orientation = () => {
-    if (IOS_DESIGN) {
-      if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-      if (messageType === MESSAGE_TYPES.OUTGOING || messageType === MESSAGE_TYPES.TEMPLATE)
-        return ORIENTATION.RIGHT;
-      if (isMyMessage()) return ORIENTATION.RIGHT;
-      return ORIENTATION.LEFT;
-    }
-    if (isMyMessage()) {
-      return ORIENTATION.RIGHT;
-    }
-    if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-    return ORIENTATION.LEFT;
-  };
+  const orientation = () => getMessageOrientation(messageType);
 
   const shouldGroupWithNext = () => {
     if (status === MESSAGE_STATUS.FAILED) return false;

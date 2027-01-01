@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
@@ -5,6 +6,7 @@ import { useAppSelector } from '@/hooks';
 import { selectLoggedIn } from '@/store/auth/authSelectors';
 
 import { IOS_DESIGN } from '@/utils';
+import actionCableConnector from '@/utils/actionCable';
 
 import { AuthStack } from '../stack';
 import ChatScreen from '@/screens/chat-screen/ChatScreen';
@@ -68,6 +70,10 @@ const sidePageOptions = IOS_DESIGN
 
 export const AppTabs = () => {
   const isLoggedIn = useAppSelector(selectLoggedIn);
+
+  useEffect(() => {
+    if (!isLoggedIn) actionCableConnector.disconnect();
+  }, [isLoggedIn]);
 
   if (isLoggedIn) {
     return (

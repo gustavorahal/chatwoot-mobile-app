@@ -42,8 +42,14 @@ const play = async (path: string, from = 0) => {
   cutOff = false;
   const player = new AudioRecorderPlayer();
   audioRecorderPlayer = player;
-  await player.startPlayer(path);
-  if (from > 0) await player.seekToPlayer(from);
+  try {
+    await player.startPlayer(path);
+    if (from > 0) await player.seekToPlayer(from);
+  } catch (error) {
+    // The native player refuses every later start until the failed one is released.
+    if (await releasePlayer(player)) cutOff = from > 0;
+    throw error;
+  }
   player.addPlayBackListener(async e => {
     if (e.currentPosition === e.duration) {
       if (currentPosition > 0 && e.duration - currentPosition > CUT_OFF_GAP_MS) {

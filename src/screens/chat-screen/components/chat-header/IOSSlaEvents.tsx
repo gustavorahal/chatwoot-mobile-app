@@ -1,10 +1,11 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { Text, View } from 'react-native';
-import { format, fromUnixTime } from 'date-fns';
+import { fromUnixTime } from 'date-fns';
 import { Icon } from '@/components-next';
 import { SLAIcon } from '@/svg-icons';
 import { SLA_MISS_TYPES } from '@/constants';
 import i18n from '@/i18n';
+import { formatInAppLanguage } from '@/utils/dateLocale';
 import type { SlaEventsProps } from './SlaEvents';
 
 export const IOSSlaEvents = ({ slaEvents, statusText, isMissed }: SlaEventsProps) => {
@@ -65,7 +66,7 @@ export const IOSSlaEvents = ({ slaEvents, statusText, isMissed }: SlaEventsProps
                     style={tailwind.style(
                       'text-[15px] leading-[20px] font-inter-normal-20 text-gray-700',
                     )}>
-                    {format(fromUnixTime(row.createdAt), 'MMM d, h:mm a')}
+                    {formatInAppLanguage(fromUnixTime(row.createdAt), 'MMM d, h:mm a', 'd MMM, p')}
                   </Text>
                 </View>
               </View>

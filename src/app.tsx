@@ -7,6 +7,7 @@ import { AppNavigator } from '@/navigation';
 import { AppErrorBoundary } from '@/components-next/error-boundary';
 
 import i18n from '@/i18n';
+import { navigationRef } from '@/utils/navigationUtils';
 import { AppearanceProvider } from '@/theme/appearance';
 
 const Chatwoot = () => {
@@ -15,6 +16,14 @@ const Chatwoot = () => {
     return () => subscription.remove();
   }, []);
   const handleBackButtonClick = () => {
+    const navigation = navigationRef.current;
+    if (!navigation?.isReady()) return false;
+
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return true;
+    }
+
     Alert.alert(
       i18n.t('EXIT.TITLE'),
       i18n.t('EXIT.SUBTITLE'),

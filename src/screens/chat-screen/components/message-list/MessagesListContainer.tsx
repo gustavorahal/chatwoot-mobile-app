@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppSelector, useAppDispatch } from '@/hooks';
 import { useChatWindowContext, useRefsContext } from '@/context';
+import { useFocusEffect } from '@react-navigation/native';
 import { AppState, Platform, View, ActivityIndicator } from 'react-native';
 import { KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { flatMap } from 'lodash';
@@ -12,7 +13,9 @@ import {
   selectIsAllNewerMessagesFetched,
   selectIsLoadingMessages,
 } from '@/store/conversation/conversationSelectors';
+import { refreshCurrentChat } from '@/store/conversation/catchUp';
 import { conversationActions } from '@/store/conversation/conversationActions';
+import { openChat, showChat } from '@/store/conversation/openChats';
 import { selectAttachments } from '@/store/conversation/sendMessageSlice';
 import { Animated } from 'react-native';
 import { getGroupedMessages, isAnEmailChannel } from '@/utils';
@@ -20,11 +23,10 @@ import { MessagesList } from './MessagesList';
 import { useScrollToMessage } from './useScrollToMessage';
 import { useTailwind } from '@/theme/useTailwind';
 import { conversationParticipantActions } from '@/store/conversation-participant/conversationParticipantActions';
-import { MESSAGE_TYPES, SCREENS } from '@/constants';
+import { MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { selectUserId } from '@/store/auth/authSelectors';
-import { getCurrentRouteName } from '@/utils/navigationUtils';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 
 type DateSeparator = { date: string; type: 'date' };
@@ -91,7 +93,6 @@ const PlatformSpecificKeyboardWrapperComponent =
 export const MessagesListContainer = () => {
   const tailwind = useTailwind();
   const paneRightInset = usePaneRightInset();
-  const [appState, setAppState] = useState(AppState.currentState);
   const { conversationId, messageId, scrollToMessageId, setScrollToMessageId } =
     useChatWindowContext();
   const dispatch = useAppDispatch();
@@ -118,7 +119,8 @@ export const MessagesListContainer = () => {
   }, [attachments]);
 
   useEffect(() => {
-    if (conversation) {
+    // In the background nobody has seen it. The refresh marks it once the app is active.
+    if (conversation && AppState.currentState !== 'background') {
       dispatch(conversationActions.markMessageRead({ conversationId }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,11 +136,9 @@ export const MessagesListContainer = () => {
 
   const loadMessages = useCallback(
     async ({
-      loadingMessagesForFirstTime = false,
       loadOlder = true,
       targetMessageId,
     }: {
-      loadingMessagesForFirstTime?: boolean;
       loadOlder?: boolean;
       targetMessageId?: number;
     }) => {
@@ -172,13 +172,6 @@ export const MessagesListContainer = () => {
         );
         inFlightSearchFetchesRef.current.push(newerRequest);
         await newerRequest;
-      } else if (loadingMessagesForFirstTime) {
-        dispatch(
-          conversationActions.fetchPreviousMessages({
-            conversationId,
-            beforeId: null,
-          }),
-        );
       } else if (loadOlder) {
         // Load older messages (before the oldest message we have)
         const beforeId = lastMessageId();
@@ -207,35 +200,25 @@ export const MessagesListContainer = () => {
     [conversationId, dispatch, lastMessageId, firstMessageId],
   );
 
-  // Update messages when app comes to foreground from background
-  useEffect(() => {
-    const appStateListener = AppState.addEventListener('change', nextAppState => {
-      if (appState.match(/inactive|background/) && nextAppState === 'active') {
-        const routeName = getCurrentRouteName();
-        // Only refresh to the latest page when already at the newest edge. While a
-        // search window (older messages) is showing, refreshing would prepend the
-        // latest page with a gap and disable newer pagination.
-        if (routeName && SCREENS.CHAT === routeName && isAllNewerMessagesFetched) {
-          dispatch(
-            conversationActions.fetchPreviousMessages({
-              conversationId,
-            }),
-          );
-        }
-      }
-      setAppState(nextAppState);
-    });
-    return () => {
-      appStateListener?.remove();
-    };
-  }, [appState, conversationId, dispatch, isAllNewerMessagesFetched]);
+  // The latest messages load here too. A search loads its own window of messages below.
+  const chat = useMemo(
+    () => ({ conversationId, isSearch: messageId !== undefined }),
+    [conversationId, messageId],
+  );
+  useEffect(() => openChat(chat), [chat]);
+  useFocusEffect(
+    useCallback(() => {
+      dispatch(refreshCurrentChat());
+      return showChat(chat);
+    }, [chat, dispatch]),
+  );
 
   // Inverted list: older history is at the end of the data, fetched when the
   // user scrolls to the bottom (visually the top).
   const onEndReached = () => {
     const shouldFetchMoreMessages = !isAllMessagesFetched && !isLoadingMessages && isFlashListReady;
     if (shouldFetchMoreMessages) {
-      loadMessages({ loadingMessagesForFirstTime: false });
+      loadMessages({});
     }
   };
 
@@ -264,8 +247,6 @@ export const MessagesListContainer = () => {
       loadMessages({ targetMessageId: messageId }).finally(() => {
         if (active) setIsSearchLoading(false);
       });
-    } else {
-      loadMessages({ loadingMessagesForFirstTime: true });
     }
     dispatch(conversationParticipantActions.index({ conversationId }));
     return () => {

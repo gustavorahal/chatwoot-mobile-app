@@ -28,6 +28,7 @@ import { useDispatch } from 'react-redux';
 import { useAppSelector } from '@/hooks';
 import { preparePlayableAudio } from '@/utils/audioConverter';
 import { iosNeedsConversion } from '@/utils/audioSource';
+import { showToast } from '@/utils/toastUtils';
 
 // eslint-disable-next-line react/display-name
 export const PlayIcon = React.memo(({ fill, fillOpacity }: IconProps) => {
@@ -135,29 +136,45 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
     };
   }, [audioSrc, contentType, extension, retryCount]);
 
+  const onPlaybackError = useCallback(() => {
+    setIsSoundLoading(false);
+    setAudioPlaying(false);
+    showToast({ message: i18n.t('CONVERSATION.AUDIO_NOT_AVAILABLE') });
+  }, []);
+
   const togglePlayback = useCallback(() => {
     if (convertedAudioSrc === currentPlayingAudioSrc) {
       if (isAudioPlaying) {
         pausePlayer();
       } else {
-        resumePlayer();
+        resumePlayer().catch(onPlaybackError);
       }
       setAudioPlaying(!isAudioPlaying);
     } else {
       setIsSoundLoading(true);
-      startPlayer(convertedAudioSrc, audioPlayBackStatus).then(() => {
-        setIsSoundLoading(false);
-        setAudioPlaying(true);
-        dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
-      });
+      startPlayer(convertedAudioSrc, audioPlayBackStatus)
+        .then(() => {
+          setIsSoundLoading(false);
+          setAudioPlaying(true);
+          dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
+        })
+        .catch(onPlaybackError);
     }
-  }, [convertedAudioSrc, currentPlayingAudioSrc, isAudioPlaying, dispatch, audioPlayBackStatus]);
+  }, [
+    convertedAudioSrc,
+    currentPlayingAudioSrc,
+    isAudioPlaying,
+    dispatch,
+    audioPlayBackStatus,
+    onPlaybackError,
+  ]);
 
-  const manualSeekTo = useCallback(async (manualSeekPosition: number) => {
-    seekTo(manualSeekPosition).then(() => {
-      resumePlayer();
-    });
-  }, []);
+  const manualSeekTo = useCallback(
+    async (manualSeekPosition: number) => {
+      seekTo(manualSeekPosition).then(resumePlayer).catch(onPlaybackError);
+    },
+    [onPlaybackError],
+  );
 
   const pauseAudio = useCallback(async () => {
     await pausePlayer();

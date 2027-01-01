@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { NOTIFICATION_TYPES } from '@/constants';
+import { clearDeliveredNotifications } from '@/services/voice/chatwootCalls';
 import { Notification } from '@/types/Notification';
 
 let notifee: typeof import('@notifee/react-native').default | undefined;
@@ -13,6 +14,8 @@ if (Platform.OS === 'ios') {
 export const clearAllDeliveredNotifications = async () => {
   if (Platform.OS === 'ios' && notifee) {
     await notifee.cancelAllNotifications();
+  } else {
+    clearDeliveredNotifications();
   }
 };
 

@@ -1,7 +1,8 @@
 import { ATTACHMENT_TYPES, MESSAGE_TYPES, MESSAGE_STATUS, SENDER_TYPES } from '@/constants';
-import { SendMessagePayload } from '@/store/conversation/conversationTypes';
+import { AttachmentFile, SendMessagePayload } from '@/store/conversation/conversationTypes';
 import type { PendingMessage, MessageBuilderPayload } from '@/store/conversation/conversationTypes';
 import type { Message } from '@/types';
+import i18n from '@/i18n';
 import { hasOneDayPassed } from './dateTimeUtils';
 
 export const getUuid = () =>
@@ -18,6 +19,9 @@ const getAttachmentType = (mimeType?: string) => {
   const { IMAGE, AUDIO, VIDEO, FILE } = ATTACHMENT_TYPES;
   return [IMAGE, AUDIO, VIDEO].find(type => type === kind) ?? FILE;
 };
+
+export const getFileTypeName = (fileType?: string) =>
+  fileType ? i18n.t(`CONVERSATION.FILE_TYPES.${fileType}`, { defaultValue: fileType }) : '';
 
 export const createPendingMessage = (data: SendMessagePayload): PendingMessage => {
   const timestamp = Math.floor(new Date().getTime() / 1000);
@@ -44,6 +48,19 @@ export const createPendingMessage = (data: SendMessagePayload): PendingMessage =
   };
 
   return pendingMessage;
+};
+
+/** WhatsApp only receives the first file of a message, so each file goes in its own message. */
+export const splitByFile = (
+  payload: SendMessagePayload,
+  files: AttachmentFile[],
+): SendMessagePayload[] => {
+  if (files.length === 0) return [payload];
+  const [first, ...others] = files;
+  return [
+    { ...payload, file: first },
+    ...others.map(file => ({ ...payload, file, message: '', contentAttributes: undefined })),
+  ];
 };
 
 /**

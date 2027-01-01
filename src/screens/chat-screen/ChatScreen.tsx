@@ -30,7 +30,7 @@ import ActionBottomSheet from '@/navigation/tabs/ActionBottomSheet';
 import { conversationActions } from '@/store/conversation/conversationActions';
 import { TAB_BAR_HEIGHT } from '@/constants';
 import { ErrorIcon } from '@/svg-icons';
-import { Button } from '@/components-next';
+import { Button, NoNetworkBar } from '@/components-next';
 import { ActivityIndicator, Pressable } from 'react-native';
 import i18n from '@/i18n';
 import { StackActions, useNavigation } from '@react-navigation/native';
@@ -117,6 +117,7 @@ const ChatScreenWrapper = (props: ChatScreenProps) => {
   return (
     <SlaPillVisibilityContext.Provider value={slaPillVisibility}>
       <ChatHeaderContainer name={name || ''} imageSrc={{ uri: thumbnail || '' }} />
+      <NoNetworkBar />
       <ConversationPagerView {...props} />
     </SlaPillVisibilityContext.Provider>
   );
@@ -188,13 +189,7 @@ const ChatScreen = (props: ChatScreenProps) => {
     });
   }, [isSplitLayout, conversationId, senderId, isInDetailPane, navigation, props.navigation]);
 
-  const handleBackPress = () => {
-    if (navigation.canGoBack()) {
-      navigation.dispatch(StackActions.pop());
-    } else {
-      navigation.dispatch(StackActions.replace('Tab'));
-    }
-  };
+  const handleBackPress = () => navigation.dispatch(StackActions.pop());
 
   if (conversation) {
     const { messageId } = props.route.params;

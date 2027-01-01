@@ -24,6 +24,8 @@ jest.mock('@/services/APIService', () => ({
   },
 }));
 
+const SYNC_CONFIG = { timeout: 20000, quietStatuses: [-1] };
+
 describe('ConversationService', () => {
   it('should fetch all conversations', async () => {
     (apiService.get as jest.Mock).mockResolvedValueOnce({
@@ -44,6 +46,7 @@ describe('ConversationService', () => {
         page: 1,
         sort_by: 'latest',
       },
+      ...SYNC_CONFIG,
     });
     expect(result).toEqual({
       conversations: conversationListResponse.data.payload.map(transformConversation),
@@ -61,7 +64,7 @@ describe('ConversationService', () => {
       conversation: transformConversation(conversation),
     });
 
-    expect(apiService.get).toHaveBeenCalledWith('conversations/1');
+    expect(apiService.get).toHaveBeenCalledWith('conversations/1', SYNC_CONFIG);
   });
 
   it('should toggle conversation status', async () => {
@@ -104,7 +107,7 @@ describe('ConversationService', () => {
       customAttributes: { ticket_ref: 'TKT-1' },
     });
 
-    expect(apiService.get).toHaveBeenCalledWith('conversations/1');
+    expect(apiService.get).toHaveBeenCalledWith('conversations/1', SYNC_CONFIG);
     expect(apiService.post).toHaveBeenCalledWith('conversations/1/custom_attributes', {
       custom_attributes: { plan_2b: 'gold', 'order.id': '99', ticket_ref: 'TKT-1' },
     });

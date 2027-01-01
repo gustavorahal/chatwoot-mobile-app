@@ -24,6 +24,7 @@ import {
   isTwilioMediaTemplate,
 } from '@chatwoot/utils';
 import type { TwilioContentTemplate as NeutralTwilioTemplate } from '@chatwoot/utils';
+import i18n from '@/i18n';
 
 // Neutral primitives are re-exported so callers keep a single import path.
 export {
@@ -81,18 +82,15 @@ export const getMediaType = (template: NormalizedTemplate): string => {
   return template.header ? template.header.format.toLowerCase() : '';
 };
 
-const headerLabelMap: Record<string, string | undefined> = {
-  IMAGE: 'Image Header',
-  VIDEO: 'Video Header',
-  DOCUMENT: 'Document Header',
-  LOCATION: 'Location Header',
-};
+const HEADERS_WITH_LABEL = ['IMAGE', 'VIDEO', 'DOCUMENT', 'LOCATION'];
 
 export const getHeaderSubtitle = (template: NormalizedTemplate): string | undefined => {
   const header = template.header;
   if (!header) return undefined;
   if (header.format === 'TEXT') return header.text && renderTemplateLabel(header.text);
-  return headerLabelMap[header.format];
+  return HEADERS_WITH_LABEL.includes(header.format)
+    ? i18n.t(`CONTENT_TEMPLATE.HEADERS.${header.format}`)
+    : undefined;
 };
 
 export const getHeaderVariables = (template: NormalizedTemplate): string[] => {

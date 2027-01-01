@@ -28,6 +28,11 @@ export interface ConversationAPIResponse {
 export interface ConversationListResponse {
   meta: ConversationListMeta;
   conversations: Conversation[];
+  // Conversations open in a chat, which refreshes them itself
+  openIds?: number[];
+  // Conversations that a refresh no longer found
+  goneIds?: number[];
+  isLastPage?: boolean;
 }
 
 export interface ConversationResponse {
@@ -40,6 +45,8 @@ export interface ConversationPayload {
   assigneeType: AssigneeTypes;
   sortBy: SortTypes;
   inboxId?: number;
+  // Fetch every page up to this one and replace the list, instead of adding one page to it.
+  refresh?: boolean;
 }
 
 export interface ToggleConversationStatusPayload {
@@ -84,6 +91,7 @@ export interface ApiErrorResponse {
   errors: string[];
 }
 
+// Without beforeId and afterId, fetches the latest messages and updates the loaded ones.
 export interface MessagesPayload {
   conversationId: number;
   beforeId?: number | null;
@@ -91,12 +99,17 @@ export interface MessagesPayload {
   // Replace the stored messages with this response (search navigation) instead
   // of merging, so the target's window has no gap with previously loaded messages.
   resetMessages?: boolean;
+  // The chat has just opened, so nothing is known about its older messages.
+  isFirstLoad?: boolean;
 }
 
 export interface MessagesResponse {
   meta: ConversationMeta;
   messages: Message[];
   conversationId: number;
+  hasOlderMessages?: boolean;
+  // Set when too much was missed to fetch it all: loaded messages older than this id must go.
+  dropsBeforeId?: number;
 }
 
 export interface AttachmentFile {
@@ -107,6 +120,8 @@ export interface AttachmentFile {
   fileSize?: number;
   originalPath?: string;
   isVoiceMessage?: boolean;
+  /** WhatsApp refuses photos that are too large or not JPEG or PNG. */
+  isForWhatsApp?: boolean;
 }
 
 export interface SendMessagePayload {
@@ -139,6 +154,8 @@ export interface PendingMessage extends SendMessagePayload {
   attachments: { id: string; fileType?: string; dataUrl?: string }[] | null;
   /** The app lost contact while sending, so the server may have the message already. */
   mayHaveBeenSent?: boolean;
+  /** Waits for the messages before it, so the server cannot have it yet. */
+  isQueued?: boolean;
   senderId: number;
   senderType: string;
 }

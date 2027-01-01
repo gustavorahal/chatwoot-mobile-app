@@ -42,7 +42,11 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   const [fileDownload, setFileDownload] = useState(false);
   const fileName = fileSrc.split('/')[fileSrc.split('/').length - 1];
   const uniqueFileName = generateUniqueFileName(fileSrc, fileName);
-  const localFilePath = dirs.DocumentDir + `/${uniqueFileName}`;
+  // A file that is still being sent is already on the phone.
+  const isOnServer = fileSrc.startsWith('http');
+  const localFilePath = isOnServer
+    ? dirs.DocumentDir + `/${uniqueFileName}`
+    : fileSrc.replace('file://', '');
 
   const previewFile = () => {
     try {
@@ -55,6 +59,7 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   };
 
   useEffect(() => {
+    if (!isOnServer) return;
     const { fs } = ReactNativeBlobUtil;
 
     const isCachedFileComplete = async () => {

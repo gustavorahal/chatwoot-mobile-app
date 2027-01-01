@@ -1,10 +1,24 @@
-import { fromUnixTime, formatDistanceToNow, isSameDay, format, differenceInDays } from 'date-fns';
+import {
+  fromUnixTime,
+  formatDistanceToNow,
+  isSameDay,
+  isYesterday,
+  format,
+  differenceInDays,
+  differenceInHours,
+  differenceInMinutes,
+  differenceInYears,
+} from 'date-fns';
 import i18n from '@/i18n';
 import { UnixTimestamp } from '@/types';
+import { formatDayAndMonth, formatInAppLanguage, getDateLocale } from './dateLocale';
+
+// The clock of the server can be slightly ahead of the clock of the phone.
+const fromPastUnixTime = (time: UnixTimestamp) =>
+  new Date(Math.min(fromUnixTime(time).getTime(), Date.now()));
 
 export const formatRelativeTime = (time: number) => {
-  const unixTime = fromUnixTime(time);
-  return formatDistanceToNow(unixTime, { addSuffix: true });
+  return formatDistanceToNow(fromPastUnixTime(time), { addSuffix: true });
 };
 
 export const formatTimeToShortForm = (time: string, withAgo = false) => {
@@ -36,7 +50,26 @@ export const formatTimeToShortForm = (time: string, withAgo = false) => {
   return convertToShortTime;
 };
 
-export const formatDate = (date: UnixTimestamp, dateFormat = 'MMM dd, yyyy') => {
+/** The time of a list row, kept short to leave room for the name. */
+export const formatListTime = (time: UnixTimestamp, withAgo = false) => {
+  const locale = getDateLocale();
+  if (!locale) return formatTimeToShortForm(formatRelativeTime(time), withAgo);
+
+  const now = new Date();
+  const date = fromPastUnixTime(time);
+  const minutes = differenceInMinutes(now, date);
+  if (minutes < 1) return i18n.t('RELATIVE_TIME.NOW');
+  if (minutes < 60) return i18n.t('RELATIVE_TIME.MINUTES', { count: minutes });
+  if (isSameDay(date, now)) {
+    return i18n.t('RELATIVE_TIME.HOURS', { count: differenceInHours(now, date) });
+  }
+  if (isYesterday(date)) return i18n.t('CONVERSATION.YESTERDAY').toLowerCase();
+  return differenceInYears(now, date) < 1
+    ? formatDayAndMonth(date, locale)
+    : format(date, 'P', { locale });
+};
+
+export const formatDate = (date: UnixTimestamp) => {
   const dateObj = fromUnixTime(date);
   const today = new Date();
   const yesterday = new Date(today);
@@ -48,18 +81,11 @@ export const formatDate = (date: UnixTimestamp, dateFormat = 'MMM dd, yyyy') => 
   if (isSameDay(dateObj, yesterday)) {
     return i18n.t('CONVERSATION.YESTERDAY');
   }
-  return format(dateObj, dateFormat);
+  return formatInAppLanguage(dateObj, 'MMM dd, yyyy', 'PP');
 };
 
-export const unixTimestampToReadableTime = (unixTimestamp: number) => {
-  const date = new Date(unixTimestamp * 1000); // Convert Unix timestamp to milliseconds
-  const hours = date.getHours();
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  const formattedHours = (hours % 12 || 12).toString().padStart(2, '0');
-
-  return `${formattedHours}:${minutes} ${ampm}`;
-};
+export const unixTimestampToReadableTime = (unixTimestamp: number) =>
+  formatInAppLanguage(fromUnixTime(unixTimestamp), 'hh:mm a', 'p');
 
 export const getDayDifferenceFromNow = (now: Date, timestampInSeconds: UnixTimestamp) => {
   return differenceInDays(now, fromUnixTime(timestampInSeconds));
