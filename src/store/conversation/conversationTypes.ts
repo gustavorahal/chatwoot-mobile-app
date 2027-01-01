@@ -32,6 +32,7 @@ export interface ConversationListResponse {
   openIds?: number[];
   // Conversations that a refresh no longer found
   goneIds?: number[];
+  isLastPage?: boolean;
 }
 
 export interface ConversationResponse {
@@ -98,6 +99,8 @@ export interface MessagesPayload {
   // Replace the stored messages with this response (search navigation) instead
   // of merging, so the target's window has no gap with previously loaded messages.
   resetMessages?: boolean;
+  // The chat has just opened, so nothing is known about its older messages.
+  isFirstLoad?: boolean;
 }
 
 export interface MessagesResponse {
@@ -105,6 +108,8 @@ export interface MessagesResponse {
   messages: Message[];
   conversationId: number;
   hasOlderMessages?: boolean;
+  // Set when too much was missed to fetch it all: loaded messages older than this id must go.
+  dropsBeforeId?: number;
 }
 
 export interface AttachmentFile {

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppSelector, useAppDispatch } from '@/hooks';
 import { useChatWindowContext, useRefsContext } from '@/context';
 import { useFocusEffect } from '@react-navigation/native';
-import { Platform, View, ActivityIndicator } from 'react-native';
+import { AppState, Platform, View, ActivityIndicator } from 'react-native';
 import { KeyboardGestureArea } from 'react-native-keyboard-controller';
 import { flatMap } from 'lodash';
 import useDeepCompareEffect from 'use-deep-compare-effect';
@@ -13,9 +13,9 @@ import {
   selectIsAllNewerMessagesFetched,
   selectIsLoadingMessages,
 } from '@/store/conversation/conversationSelectors';
-import { catchUp } from '@/store/conversation/catchUp';
+import { refreshCurrentChat } from '@/store/conversation/catchUp';
 import { conversationActions } from '@/store/conversation/conversationActions';
-import { closeChat, showChat } from '@/store/conversation/openChats';
+import { openChat, showChat } from '@/store/conversation/openChats';
 import { selectAttachments } from '@/store/conversation/sendMessageSlice';
 import { Animated } from 'react-native';
 import { getGroupedMessages, isAnEmailChannel } from '@/utils';
@@ -119,7 +119,8 @@ export const MessagesListContainer = () => {
   }, [attachments]);
 
   useEffect(() => {
-    if (conversation) {
+    // In the background nobody has seen it. The refresh marks it once the app is active.
+    if (conversation && AppState.currentState !== 'background') {
       dispatch(conversationActions.markMessageRead({ conversationId }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,11 +205,11 @@ export const MessagesListContainer = () => {
     () => ({ conversationId, isSearch: messageId !== undefined }),
     [conversationId, messageId],
   );
-  useEffect(() => () => closeChat(chat), [chat]);
+  useEffect(() => openChat(chat), [chat]);
   useFocusEffect(
     useCallback(() => {
-      showChat(chat);
-      dispatch(catchUp());
+      dispatch(refreshCurrentChat());
+      return showChat(chat);
     }, [chat, dispatch]),
   );
 

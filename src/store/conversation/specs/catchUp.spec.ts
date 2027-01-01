@@ -6,7 +6,7 @@ import { range } from 'lodash';
 import type { RootState } from '@/store';
 import type { Conversation, Message } from '@/types';
 import { showToast } from '@/utils/toastUtils';
-import { catchUp, refreshConversations } from '../catchUp';
+import { catchUp, refreshConversations, refreshCurrentChat } from '../catchUp';
 import { conversationActions } from '../conversationActions';
 import filterReducer, { setFilters } from '../conversationFilterSlice';
 import { ConversationService } from '../conversationService';
@@ -16,7 +16,7 @@ import conversationReducer, {
   clearAllConversations,
 } from '../conversationSlice';
 import type { ConversationPayload, MessagesPayload } from '../conversationTypes';
-import { closeChat, showChat, type OpenChat } from '../openChats';
+import { openChat, showChat, type OpenChat } from '../openChats';
 
 jest.mock('@sentry/react-native', () => ({ captureException: jest.fn() }));
 jest.mock('@/i18n', () => ({ t: (key: string) => key }));
@@ -52,6 +52,7 @@ let store: ReturnType<typeof build>;
 let onServer: Message[];
 let listed: Conversation[];
 let chat: OpenChat;
+let leaveChats: (() => void)[];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dispatch = (action: any) => store.dispatch(action);
@@ -72,6 +73,7 @@ beforeEach(() => {
   onServer = [];
   listed = [];
   chat = { conversationId: 7, isSearch: false };
+  leaveChats = [];
   service.getConversations.mockImplementation(
     async ({ page }: ConversationPayload) =>
       ({ conversations: page === 1 ? listed : [], meta: {} }) as never,
@@ -93,18 +95,19 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  closeChat(chat);
+  leaveChats.forEach(leave => leave());
   jest.useRealTimers();
 });
 
-const openChat = (held: Message[], overrides = {}) => {
+const enter = (entered: OpenChat) => leaveChats.push(openChat(entered), showChat(entered));
+const openChatWith = (held: Message[], overrides = {}) => {
   dispatch(addConversation(conversation(7, { messages: held, ...overrides })));
-  showChat(chat);
+  enter(chat);
 };
 
 describe('catchUp', () => {
   it('runs once for calls that come together', async () => {
-    openChat([]);
+    openChatWith([]);
     dispatch(catchUp());
     dispatch(catchUp());
     dispatch(catchUp({ hasNetworkChanged: false }));
@@ -142,7 +145,7 @@ describe('catchUp', () => {
   });
 
   it('does nothing in the background, where a fetched message would count as read', async () => {
-    openChat([]);
+    openChatWith([]);
     AppState.currentState = 'background';
     dispatch(catchUp());
     await settle();
@@ -154,7 +157,7 @@ describe('catchUp', () => {
 
 describe('the open chat', () => {
   it('gets every missed message, even when they do not fit in a page', async () => {
-    openChat(messages(1, 5));
+    openChatWith(messages(1, 5));
     // The socket delivered the last one after it came back.
     dispatch(addOrUpdateMessage(message(60)));
     onServer = messages(1, 60);
@@ -164,17 +167,77 @@ describe('the open chat', () => {
     expect(heldIds()).toEqual(range(1, 61));
   });
 
-  it('keeps asking when the missed messages do not fit in one range', async () => {
-    openChat(messages(1, 1));
-    onServer = messages(1, 2500);
+  it('starts again from the latest messages when too much was missed', async () => {
+    const unsent = { id: 'local', echoId: 'local', status: 'failed' };
+    openChatWith([message(1), message(2, { status: 'progress' }), message(3, unsent)]);
+    dispatch(addOrUpdateMessage(message(5001)));
+    onServer = messages(1, 5000);
     dispatch(catchUp());
     await settle();
 
-    expect(heldIds()).toEqual(range(1, 2501));
+    expect(heldIds()).toEqual([2, 'local', ...range(4981, 5002)]);
+    expect(conversations()).toMatchObject({
+      isAllMessagesFetched: false,
+      isAllNewerMessagesFetched: true,
+    });
+  });
+
+  it('ignores an older page of messages that were replaced meanwhile', async () => {
+    openChatWith([message(50)]);
+    onServer = messages(1, 5000);
+    const page = deferred<never>();
+    service.fetchPreviousMessages.mockReturnValueOnce(page.promise);
+    dispatch(conversationActions.fetchPreviousMessages({ conversationId: 7, beforeId: 50 }));
+    dispatch(catchUp());
+    await settle();
+    page.resolve({ conversationId: 7, messages: messages(30, 49), meta: {} } as never);
+    await settle();
+
+    expect(heldIds()).toEqual(range(4981, 5001));
+  });
+
+  it('still knows that the whole history is loaded after a refresh', async () => {
+    openChatWith([]);
+    onServer = messages(1, 30);
+    dispatch(refreshCurrentChat());
+    await settle();
+    expect(conversations().isAllMessagesFetched).toBe(false);
+    await dispatch(conversationActions.fetchPreviousMessages({ conversationId: 7, beforeId: 11 }));
+    expect(conversations().isAllMessagesFetched).toBe(true);
+
+    dispatch(catchUp());
+    await settle();
+    expect(conversations().isAllMessagesFetched).toBe(true);
+
+    // The list can drop the messages of a closed chat, so an opened one starts over.
+    leaveChats.forEach(leave => leave());
+    enter({ conversationId: 7, isSearch: false });
+    dispatch(refreshCurrentChat());
+    await settle();
+    expect(conversations().isAllMessagesFetched).toBe(false);
+  });
+
+  it('is not affected by a late answer for the chat before it', async () => {
+    openChatWith([]);
+    const late = deferred<never>();
+    service.fetchPreviousMessages.mockReturnValueOnce(late.promise);
+    dispatch(refreshCurrentChat());
+    await settle();
+
+    dispatch(addConversation(conversation(8, { messages: [] })));
+    enter({ conversationId: 8, isSearch: false });
+    service.fetchPreviousMessages.mockReturnValueOnce(new Promise(() => {}));
+    dispatch(refreshCurrentChat());
+    await settle();
+    late.resolve({ conversationId: 7, messages: messages(1, 3), meta: {} } as never);
+    await settle();
+
+    expect(heldIds(7)).toEqual([1, 2, 3]);
+    expect(conversations()).toMatchObject({ isAllMessagesFetched: false, isLoadingMessages: true });
   });
 
   it('updates old messages, including failed and deleted ones', async () => {
-    openChat(messages(1, 40));
+    openChatWith(messages(1, 40));
     onServer = messages(1, 40);
     onServer[2] = message(3, { status: 'failed', contentAttributes: { externalError: 'no' } });
     onServer[4] = message(5, { content: '', contentAttributes: { deleted: true } });
@@ -187,7 +250,7 @@ describe('the open chat', () => {
   });
 
   it('keeps what the socket brought during the request', async () => {
-    openChat([message(1)]);
+    openChatWith([message(1)]);
     const answer = deferred<never>();
     service.fetchPreviousMessages.mockReturnValueOnce(answer.promise);
     dispatch(catchUp());
@@ -200,7 +263,7 @@ describe('the open chat', () => {
   });
 
   it('refreshes canReply and marks the missed messages as read', async () => {
-    openChat([], { canReply: false });
+    openChatWith([], { canReply: false });
     service.fetchConversation.mockResolvedValueOnce({
       conversation: conversation(7, { canReply: true, unreadCount: 2 }),
     });
@@ -210,8 +273,52 @@ describe('the open chat', () => {
     expect(conversations().entities[7]).toMatchObject({ canReply: true, unreadCount: 0 });
   });
 
+  it('marks nothing as read while another screen covers it', async () => {
+    dispatch(addConversation(conversation(7)));
+    leaveChats.push(openChat(chat));
+    service.fetchConversation.mockResolvedValue({
+      conversation: conversation(7, { unreadCount: 2 }),
+    });
+    dispatch(catchUp());
+    await settle();
+    expect(conversations().entities[7].unreadCount).toBe(2);
+    expect(service.markMessageRead).not.toHaveBeenCalled();
+
+    leaveChats.push(showChat(chat));
+    dispatch(refreshCurrentChat());
+    await settle();
+    expect(service.markMessageRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads in the background, and is marked as read once the app is active', async () => {
+    openChatWith([]);
+    onServer = messages(1, 3);
+    service.fetchConversation.mockResolvedValue({
+      conversation: conversation(7, { unreadCount: 2 }),
+    });
+    AppState.currentState = 'background';
+    dispatch(refreshCurrentChat());
+    await settle();
+    expect(heldIds()).toEqual([1, 2, 3]);
+    expect(service.markMessageRead).not.toHaveBeenCalled();
+
+    AppState.currentState = 'active';
+    dispatch(catchUp());
+    await settle();
+    expect(service.markMessageRead).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes alone when it opens', async () => {
+    openChatWith([]);
+    dispatch(refreshCurrentChat());
+    await settle();
+
+    expect(service.fetchConversation).toHaveBeenCalledTimes(1);
+    expect(service.getConversations).not.toHaveBeenCalled();
+  });
+
   it('stays loaded when it no longer matches the list', async () => {
-    openChat(messages(1, 3));
+    openChatWith(messages(1, 3));
     onServer = messages(1, 3);
     dispatch(addConversation(conversation(8)));
     dispatch(catchUp());
@@ -223,7 +330,7 @@ describe('the open chat', () => {
 
   it('does not load the latest messages into a search window', async () => {
     chat = { conversationId: 7, isSearch: true };
-    openChat(messages(1, 5));
+    openChatWith(messages(1, 5));
     const search = { conversationId: 7, beforeId: 6, resetMessages: true };
     onServer = messages(1, 90);
     await dispatch(conversationActions.fetchPreviousMessages(search));
@@ -258,6 +365,31 @@ describe('the list', () => {
     await settle();
     expect(showToast).toHaveBeenCalledTimes(1);
     expect(conversations().ids).toEqual([1]);
+  });
+
+  it('decides from the last page whether there are more', async () => {
+    const page = (from: number, size: number) =>
+      ({ conversations: range(from, from + size).map(id => conversation(id)), meta: {} }) as never;
+    // One conversation moved from the first page to the second between the requests.
+    service.getConversations.mockResolvedValueOnce(page(1, 20)).mockResolvedValueOnce(page(20, 20));
+    dispatch(refreshConversations(2));
+    await settle();
+    expect(conversations().ids).toHaveLength(39);
+    expect(conversations().isAllConversationsFetched).toBe(false);
+
+    service.getConversations.mockResolvedValueOnce(page(1, 20)).mockResolvedValueOnce(page(21, 5));
+    dispatch(refreshConversations(2));
+    await settle();
+    expect(conversations().isAllConversationsFetched).toBe(true);
+  });
+
+  it('forgets the pages of the previous filter', async () => {
+    dispatch(refreshConversations(3));
+    await settle();
+    dispatch(clearAllConversations());
+
+    expect(conversations().loadedPages).toBeUndefined();
+    expect(conversations().isAllConversationsFetched).toBe(false);
   });
 
   it('keeps a conversation that arrived during the request', async () => {

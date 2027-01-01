@@ -327,6 +327,27 @@ describe('conversation list refresh', () => {
   });
 });
 
+describe('unread count', () => {
+  const unreadAfter = (message: object) => {
+    const state = conversationReducer(
+      undefined,
+      addConversation({ ...conversation, unreadCount: 3 }),
+    );
+    const payload = { id: 9, conversationId: conversation.id, ...message };
+    return conversationReducer(state, addOrUpdateMessage(payload)).entities[conversation.id]
+      ?.unreadCount;
+  };
+
+  it('stays when this app sends a message, which does not carry it', () => {
+    expect(unreadAfter({ id: 'local', echoId: 'local' })).toBe(3);
+  });
+
+  it('follows the messages of the socket', () => {
+    expect(unreadAfter({ conversation: { unreadCount: 4 } })).toBe(4);
+    expect(unreadAfter({ conversation: { unreadCount: 0 } })).toBe(0);
+  });
+});
+
 describe('fetchConversation', () => {
   const fetchConversation = (state: State, fetched: typeof conversation) =>
     conversationReducer(

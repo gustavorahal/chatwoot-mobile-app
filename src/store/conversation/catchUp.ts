@@ -10,7 +10,7 @@ import { conversationActions } from './conversationActions';
 import { selectFilters, type FilterState } from './conversationFilterSlice';
 import { selectConversationById } from './conversationSelectors';
 import type { ConversationPayload } from './conversationTypes';
-import { currentChat, type OpenChat } from './openChats';
+import { currentChat, isChatVisible, type OpenChat } from './openChats';
 
 const COLLAPSE_MS = 50;
 
@@ -78,24 +78,35 @@ export const loadMoreConversations = (): AppThunk => (dispatch, getState) => {
 
 const isInBackground = () => AppState.currentState === 'background';
 
+let lastRefreshedChat: OpenChat | undefined;
+
 const refreshChat =
   (chat: OpenChat): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
     if (currentChat() !== chat) return;
     const { conversationId, isSearch } = chat;
+    const isFirstLoad = lastRefreshedChat !== chat;
+    lastRefreshedChat = chat;
     // A search shows old messages. Adding the latest ones would leave a hole between them.
     const isAtNewest = !isSearch || getState().conversations.isAllNewerMessagesFetched;
     await Promise.all([
       dispatch(conversationActions.fetchConversation(conversationId)),
-      isAtNewest && dispatch(conversationActions.fetchPreviousMessages({ conversationId })),
+      isAtNewest &&
+        dispatch(conversationActions.fetchPreviousMessages({ conversationId, isFirstLoad })),
     ]);
-    const isSeen = currentChat() === chat && !isInBackground();
+    const isSeen = isChatVisible(chat) && !isInBackground();
     if (isSeen && selectConversationById(getState(), conversationId)?.unreadCount) {
       dispatch(conversationActions.markMessageRead({ conversationId }));
     }
   };
 
-/** Fetches what the socket may have missed: the list and, if there is one, the chat on screen. */
+/** Also runs in the background: a push can start the app, and its tap opens the chat. */
+export const refreshCurrentChat = (): AppThunk => dispatch => {
+  const chat = currentChat();
+  if (chat) runOnce(chat, () => dispatch(refreshChat(chat)));
+};
+
+/** Fetches what the socket may have missed: the list and, if there is one, the open chat. */
 export const catchUp =
   ({ hasNetworkChanged = false } = {}): AppThunk =>
   (dispatch, getState) => {
@@ -103,6 +114,5 @@ export const catchUp =
     // Requests made on the previous network may hang until they time out.
     if (hasNetworkChanged) runs.clear();
     runOnce('list', () => dispatch(refreshConversations(getState().conversations.loadedPages)));
-    const chat = currentChat();
-    if (chat) runOnce(chat, () => dispatch(refreshChat(chat)));
+    dispatch(refreshCurrentChat());
   };

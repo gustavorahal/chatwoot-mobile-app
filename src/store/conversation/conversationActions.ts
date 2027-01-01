@@ -32,7 +32,7 @@ import type {
   UpdateCustomAttributesResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
-import { difference, max, min, range, uniqBy } from 'lodash';
+import { difference, min, range, uniqBy } from 'lodash';
 import { MESSAGE_STATUS } from '@/constants';
 import type { Message } from '@/types';
 import {
@@ -86,6 +86,11 @@ const isBeingSent = (state: RootState, { conversationId, id }: Message) =>
 
 const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
 
+const CONVERSATIONS_PAGE_SIZE = 20;
+
+const isLastPage = ({ conversations }: ConversationListResponse) =>
+  conversations.length < CONVERSATIONS_PAGE_SIZE;
+
 const refreshConversationList = async (
   { page: lastPage, ...payload }: ConversationPayload,
   getState: () => RootState,
@@ -105,13 +110,17 @@ const refreshConversationList = async (
     meta: pages[0].meta,
     openIds,
     goneIds: difference(heldIds, fetchedIds, openIds),
+    isLastPage: isLastPage(pages[lastPage - 1]),
   };
 };
 
 const LATEST_PAGE_SIZE = 20;
 const RANGE_PAGE_SIZE = 1000;
 
-/** Fetches the latest messages and everything from the oldest loaded one, so no hole is left. */
+/**
+ * Fetches the latest messages and everything from the oldest loaded one, so no hole is left. When
+ * that is too much, only the latest messages stay.
+ */
 const refreshMessages = async (
   conversationId: number,
   getState: () => RootState,
@@ -124,19 +133,14 @@ const refreshMessages = async (
 
   const heldBefore = new Set(getHeld());
   const latest = await ConversationService.fetchPreviousMessages({ conversationId });
-  const messages = [...latest.messages];
   const beforeId = min(getIds(latest.messages)) ?? 0;
-  let afterId = min(getIds(getHeld())) ?? beforeId;
-  while (afterId < beforeId) {
-    const older = await ConversationService.fetchPreviousMessages({
-      conversationId,
-      afterId,
-      beforeId,
-    });
-    messages.push(...older.messages);
-    if (older.messages.length < RANGE_PAGE_SIZE) break;
-    afterId = max(getIds(older.messages))! + 1;
-  }
+  const afterId = min(getIds(getHeld())) ?? beforeId;
+  const older =
+    afterId < beforeId
+      ? await ConversationService.fetchPreviousMessages({ conversationId, afterId, beforeId })
+      : undefined;
+  const isTooMuch = !!older && older.messages.length >= RANGE_PAGE_SIZE;
+  const messages = older && !isTooMuch ? [...older.messages, ...latest.messages] : latest.messages;
 
   // What the socket brought during the requests is newer than their answers.
   const updatedMeanwhile = new Set(getIds(getHeld().filter(message => !heldBefore.has(message))));
@@ -144,6 +148,7 @@ const refreshMessages = async (
     ...latest,
     messages: messages.filter(({ id }) => !updatedMeanwhile.has(id)),
     hasOlderMessages: latest.messages.length >= LATEST_PAGE_SIZE,
+    dropsBeforeId: isTooMuch ? beforeId : undefined,
   };
 };
 
@@ -154,7 +159,7 @@ export const conversationActions = {
       try {
         if (refresh) return await refreshConversationList(payload, getState as () => RootState);
         const response = await ConversationService.getConversations(payload);
-        return { ...response, openIds: openConversationIds() };
+        return { ...response, openIds: openConversationIds(), isLastPage: isLastPage(response) };
       } catch (error) {
         const { response } = error as AxiosError<ApiErrorResponse>;
         if (!response) {

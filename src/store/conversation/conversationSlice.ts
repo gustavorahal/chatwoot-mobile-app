@@ -2,6 +2,7 @@ import { createSlice, createEntityAdapter, type PayloadAction } from '@reduxjs/t
 import { Conversation } from '@/types/Conversation';
 import { conversationActions } from './conversationActions';
 import { findPendingMessageIndex } from '@/utils/conversationUtils';
+import { isUnsentMessage } from '@/utils/messageUtils';
 
 import { MESSAGE_STATUS, MESSAGE_TYPES } from '@/constants';
 import { Message } from '@/types/Message';
@@ -21,6 +22,8 @@ export interface ConversationState {
   loadedPages?: number;
   // Answers to older list requests, such as those of another filter, are ignored.
   listRequestId?: string;
+  // The chat that the flags about messages describe. Late answers for another one leave them alone.
+  messagesConversationId?: number;
   isAllMessagesFetched: boolean;
   // Whether all messages newer than the loaded set are fetched. False only after
   // a search jump, which loads a window that may sit before the latest messages.
@@ -66,14 +69,15 @@ const isOutdatedResponse = (existing: Conversation | undefined, incoming: Conver
   isOutdatedConversationUpdate(existing, incoming) ||
   (!!existing && incoming.lastActivityAt < existing.lastActivityAt);
 
+const isBeingSent = ({ status }: Message) => status === MESSAGE_STATUS.PROGRESS;
+
 /** Takes the server's version of the loaded messages and adds the missing ones in order. */
 const mergeMessages = (held: Message[], fetched: Message[]) => {
   const unseen = new Map(fetched.map(message => [message.id, message]));
   const merged = held.map(message => {
     const update = unseen.get(message.id);
     unseen.delete(message.id);
-    const isBeingSent = message.status === MESSAGE_STATUS.PROGRESS;
-    return update && !isBeingSent ? update : message;
+    return update && !isBeingSent(message) ? update : message;
   });
   // Timestamps are in seconds, so the id breaks ties.
   return [...unseen.values(), ...merged].sort((a, b) => a.createdAt - b.createdAt || a.id - b.id);
@@ -140,7 +144,11 @@ const conversationSlice = createSlice({
   name: 'conversation',
   initialState,
   reducers: {
-    clearAllConversations: conversationAdapter.removeAll,
+    clearAllConversations: state => {
+      conversationAdapter.removeAll(state);
+      state.loadedPages = undefined;
+      state.isAllConversationsFetched = false;
+    },
     addConversation: (state, action) => {
       const conversation = action.payload;
       conversationAdapter.addOne(state, conversation);
@@ -207,7 +215,11 @@ const conversationSlice = createSlice({
         conversation.messages.push(message as Message);
       }
       conversation.timestamp = message.createdAt;
-      conversation.unreadCount = (message as Message).conversation?.unreadCount || 0;
+      // Messages written in this app do not carry it.
+      const unreadCount = (message as Message).conversation?.unreadCount;
+      if (unreadCount != null) {
+        conversation.unreadCount = unreadCount;
+      }
     },
     removeUnsentMessage: (
       state,
@@ -237,8 +249,7 @@ const conversationSlice = createSlice({
       })
       .addCase(conversationActions.fetchConversations.fulfilled, (state, action) => {
         if (state.listRequestId !== action.meta.requestId) return;
-        const { conversations, meta, openIds = [], goneIds = [] } = action.payload;
-        const { page, refresh } = action.meta.arg;
+        const { conversations, meta, openIds = [], goneIds = [], isLastPage } = action.payload;
         conversationAdapter.removeMany(state, goneIds);
         const conversationsToUpsert = conversations.filter(conversation => {
           const existing = state.entities[conversation.id];
@@ -252,8 +263,8 @@ const conversationSlice = createSlice({
           ),
         );
         state.isLoadingConversations = false;
-        state.isAllConversationsFetched = conversations.length < 20 * (refresh ? page : 1);
-        state.loadedPages = page;
+        state.isAllConversationsFetched = !!isLastPage;
+        state.loadedPages = action.meta.arg.page;
         state.meta = meta;
       })
       .addCase(conversationActions.fetchConversations.rejected, (state, { meta }) => {
@@ -291,8 +302,12 @@ const conversationSlice = createSlice({
         state.error = state.error || 'Unable to load conversation';
       })
       .addCase(conversationActions.fetchPreviousMessages.pending, (state, { meta }) => {
-        const { beforeId, afterId, resetMessages } = meta.arg;
+        const { conversationId, beforeId, afterId, resetMessages, isFirstLoad } = meta.arg;
+        state.messagesConversationId = conversationId;
         state.isLoadingMessages = true;
+        if (isFirstLoad) {
+          state.isAllMessagesFetched = false;
+        }
         if (resetMessages) {
           state.isAllNewerMessagesFetched = false;
         } else if (beforeId == null && afterId == null) {
@@ -300,33 +315,54 @@ const conversationSlice = createSlice({
         }
       })
       .addCase(conversationActions.fetchPreviousMessages.fulfilled, (state, action) => {
-        const { messages, conversationId, meta: responseMeta, hasOlderMessages } = action.payload;
-        state.isLoadingMessages = false;
-        if (!state.entities[conversationId]) {
-          return;
+        const { messages, conversationId, meta: responseMeta } = action.payload;
+        const { hasOlderMessages, dropsBeforeId = 0 } = action.payload;
+        const { afterId, beforeId, resetMessages } = action.meta.arg;
+        const isCurrent = state.messagesConversationId === conversationId;
+        if (isCurrent) {
+          state.isLoadingMessages = false;
         }
         const conversation = state.entities[conversationId];
-        const { afterId, beforeId, resetMessages } = action.meta.arg;
+        if (!conversation) {
+          return;
+        }
 
         if (resetMessages) {
           // Search navigation: replace the list with the target + older window so
           // there is no gap with previously loaded messages. Newer messages are
           // fetched separately and paged in on scroll-down.
           conversation.messages = [...messages].sort((a, b) => b.createdAt - a.createdAt);
-          state.isAllMessagesFetched = messages.length < 20;
-          state.isAllNewerMessagesFetched = false;
+          if (isCurrent) {
+            state.isAllMessagesFetched = messages.length < 20;
+            state.isAllNewerMessagesFetched = false;
+          }
         } else if (afterId != null) {
           // Load newer: merge, dedupe, sort newest-first.
           const existingIds = new Set(conversation.messages.map(m => m.id));
           const newMessages = messages.filter(m => !existingIds.has(m.id));
           conversation.messages.push(...newMessages);
           conversation.messages.sort((a, b) => b.createdAt - a.createdAt);
-          state.isAllNewerMessagesFetched = messages.length < 20;
+          if (isCurrent) {
+            state.isAllNewerMessagesFetched = messages.length < 20;
+          }
+        } else if (beforeId != null) {
+          // A refresh or a search can replace the messages that this page continues.
+          if (!conversation.messages.some(({ id }) => id === beforeId)) return;
+          conversation.messages = mergeMessages(conversation.messages, messages);
+          if (isCurrent) {
+            state.isAllMessagesFetched = messages.length < 20;
+          }
         } else {
           // A search opened meanwhile shows old messages, which these would not connect to.
-          if (beforeId == null && !state.isAllNewerMessagesFetched) return;
-          conversation.messages = mergeMessages(conversation.messages, messages);
-          state.isAllMessagesFetched = !(hasOlderMessages ?? messages.length >= 20);
+          if (!state.isAllNewerMessagesFetched) return;
+          const held = conversation.messages.filter(
+            message =>
+              isUnsentMessage(message) || isBeingSent(message) || message.id >= dropsBeforeId,
+          );
+          conversation.messages = mergeMessages(held, messages);
+          if (isCurrent && (dropsBeforeId || !hasOlderMessages)) {
+            state.isAllMessagesFetched = !hasOlderMessages;
+          }
         }
 
         conversation.meta = {
@@ -334,8 +370,10 @@ const conversationSlice = createSlice({
           ...responseMeta,
         };
       })
-      .addCase(conversationActions.fetchPreviousMessages.rejected, state => {
-        state.isLoadingMessages = false;
+      .addCase(conversationActions.fetchPreviousMessages.rejected, (state, { meta }) => {
+        if (state.messagesConversationId === meta.arg.conversationId) {
+          state.isLoadingMessages = false;
+        }
       })
       .addCase(conversationActions.toggleConversationStatus.pending, (state, action) => {
         state.isChangingConversationStatus = true;
