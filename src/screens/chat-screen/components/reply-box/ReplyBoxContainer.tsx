@@ -21,6 +21,7 @@ import {
   IOS_DESIGN,
   useHaptic,
   isAWhatsAppChannel,
+  isATwilioWhatsAppChannel,
   isAnEmailChannel,
   isASmsInbox,
   isAFacebookInbox,
@@ -92,7 +93,8 @@ import { getLastEmailInSelectedChat } from '@/store/conversation/conversationSel
 import { selectAssignableParticipantsByInboxId } from '@/store/assignable-agent/assignableAgentSelectors';
 import { AudioRecorder } from '../audio-recorder/AudioRecorder';
 import { saveRecordingDraft } from '@/store/conversation/unsentMessagesSlice';
-import { createPendingMessage } from '@/utils/messageUtils';
+import { createPendingMessage, splitByFile } from '@/utils/messageUtils';
+import { toAttachmentFile } from '@/utils/attachmentUtils';
 import type { RecordingFormat } from '../audio-recorder/voiceRecording';
 import { selectHasActiveCall, selectIsJoining } from '@/store/call/callSelectors';
 import { VoiceRecordButton } from './buttons/VoiceRecordButton';
@@ -451,22 +453,6 @@ const BottomSheetContent = () => {
 
     messagePayload = setReplyToInPayload(messagePayload);
 
-    if (attachedFiles && attachedFiles.length) {
-      // messagePayload.files = [];
-      // TODO: Implement this
-      // attachedFiles.forEach(attachment => {
-      //   if (globalConfig.directUploadsEnabled) {
-      //     messagePayload.files.push(attachment.blobSignedId);
-      //   } else {
-      //     messagePayload.files.push(attachment.resource.file);
-      //   }
-      // });
-      // TODO: Add support for multiple files later
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-expect-error
-      messagePayload.file = attachedFiles[0];
-    }
-
     // TODO: Implement this
     if (ccEmails && !isPrivate) {
       messagePayload.ccEmails = ccEmails;
@@ -486,7 +472,7 @@ const BottomSheetContent = () => {
   const onRecordingComplete = (audioFile: AttachmentFile) => {
     hapticSelection?.();
     AnalyticsHelper.track(CONVERSATION_EVENTS.SENT_MESSAGE);
-    sendMessage(getVoiceMessagePayload(audioFile));
+    sendMessage(getVoiceMessagePayload(audioFile), [audioFile]);
   };
 
   const onRecordingWorthKeeping = (audioFile: AttachmentFile) => {
@@ -507,11 +493,6 @@ const BottomSheetContent = () => {
       (textInputRef.current as TextInput).clear();
     }
 
-    // const isOnWhatsApp =
-    //   isATwilioWhatsAppChannel(inbox) ||
-    //   isAWhatsAppCloudChannel(inbox) ||
-    //   is360DialogWhatsAppChannel(inbox?.channelType);
-
     AnalyticsHelper.track(CONVERSATION_EVENTS.SENT_MESSAGE);
 
     const undefinedVariables = getAllUndefinedVariablesInMessage({
@@ -525,19 +506,14 @@ const BottomSheetContent = () => {
       const undefinedVariablesMessage = `You have ${undefinedVariablesCount} undefined variable(s) in your message: ${undefinedVariablesText}. Please check and try again with valid variables.`;
       Alert.alert(undefinedVariablesMessage);
     } else {
-      const messagePayload = getMessagePayload(messageContent, isPrivate);
-      sendMessage(messagePayload);
+      const isForWhatsApp = isAWhatsAppChannel(inbox) && !isPrivate;
+      const files = attachedFiles.map(file => toAttachmentFile(file, isForWhatsApp));
+      sendMessage(getMessagePayload(messageContent, isPrivate), files);
     }
-    // TODO: Implement this once we have add the support for multiple attachments
-    // https://github.com/chatwoot/chatwoot/pull/6125
-    // https://github.com/chatwoot/chatwoot/pull/6428
-    // if (isOnWhatsApp && !isPrivate) {
-    // sendMessageAsMultipleMessages(messageContent);
-    // }
   };
 
-  const sendMessage = (messagePayload: SendMessagePayload) => {
-    dispatch(conversationActions.sendMessage(messagePayload));
+  const sendMessage = (messagePayload: SendMessagePayload, files: AttachmentFile[]) => {
+    dispatch(conversationActions.sendMessages(splitByFile(messagePayload, files)));
     dispatch(resetSentMessage(conversationId));
     dispatch(clearEmailRecipients());
     if (isComposer) closeComposer();
@@ -555,6 +531,9 @@ const BottomSheetContent = () => {
       isATelegramChannel(inbox) ||
       isALineChannel(inbox) ||
       isAnInstagramChannel(inbox));
+
+  // Twilio decides by the file itself, so there a photo always arrives as an image.
+  const canSendAsDocument = isAWhatsAppChannel(inbox) && !isATwilioWhatsAppChannel(inbox);
 
   const maxLength = () => {
     if (isPrivate) {
@@ -683,7 +662,7 @@ const BottomSheetContent = () => {
             messageContent={messageContent}
           />
         </View>
-        {attachmentsLength > 0 ? <AttachedMedia /> : null}
+        {attachmentsLength > 0 ? <AttachedMedia canSendAsDocument={canSendAsDocument} /> : null}
         <Animated.View
           style={[
             tailwind.style('flex-row items-center gap-2 px-3 pt-2 pb-2'),
@@ -913,7 +892,7 @@ const BottomSheetContent = () => {
       {!isCopilotActive && isAddMenuOptionSheetOpen ? (
         <CommandOptionsMenu />
       ) : !isCopilotActive && attachmentsLength > 0 ? (
-        <AttachedMedia />
+        <AttachedMedia canSendAsDocument={canSendAsDocument} />
       ) : null}
 
       <ToneSelectionSheet ref={toneSelectionSheetRef} onSelectTone={handleToneSelected} />

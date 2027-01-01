@@ -1,9 +1,26 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
+import type { NativeSyntheticEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Galeria } from '@nandorojo/galeria';
+import i18n from '@/i18n';
+import { saveToGallery, shareFile } from '@/utils/receivedMedia';
 import { useImageDimensions } from '@/hooks/useImageDimensions';
 import type { ImageCellProps, ImageContainerProps } from '@/hooks/useImageDimensions';
+
+/** Buttons over the full-screen photo. A photo that is still being sent is already on the phone. */
+const getViewerActions = (imageSrc: string) => {
+  if (!imageSrc.startsWith('http')) return {};
+  const actions = [
+    { key: 'SAVE_TO_GALLERY', run: () => saveToGallery([imageSrc]) },
+    { key: 'SHARE', run: () => shareFile(imageSrc) },
+  ];
+  return {
+    overlayActions: actions.map(({ key }) => i18n.t(`CONVERSATION.LONG_PRESS_ACTIONS.${key}`)),
+    onPressOverlayAction: ({ nativeEvent }: NativeSyntheticEvent<{ index: number }>) =>
+      actions[nativeEvent.index].run(),
+  };
+};
 
 export const ImageBubbleContainer = (props: ImageContainerProps) => {
   const tailwind = useTailwind();
@@ -12,7 +29,7 @@ export const ImageBubbleContainer = (props: ImageContainerProps) => {
 
   return (
     <Galeria urls={[imageSrc]}>
-      <Galeria.Image>
+      <Galeria.Image {...getViewerActions(imageSrc)}>
         <Image
           source={{ uri: imageSrc }}
           contentFit="contain"
@@ -30,7 +47,7 @@ export const ImageThumbnail = (props: ImageCellProps) => {
 
   return (
     <Galeria urls={[imageSrc]}>
-      <Galeria.Image>
+      <Galeria.Image {...getViewerActions(imageSrc)}>
         <Image
           source={{ uri: imageSrc }}
           contentFit="cover"

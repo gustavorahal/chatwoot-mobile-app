@@ -42,6 +42,7 @@ import {
 } from '@/utils/messageUtils';
 import { transformMessage } from '@/utils/camelCaseKeys';
 import { rebuildOggFile } from '@/utils/oggOpus';
+import { fitPhoto } from '@/utils/photoFit';
 import { Platform } from 'react-native';
 import type { AppThunk, RootState } from '@/store';
 import { selectCurrentUserAccountId, selectUserId } from '@/store/auth/authSelectors';
@@ -65,10 +66,11 @@ const getSendMessageContentType = (file?: SendMessagePayload['file']) => {
 const createMessage = async (pendingMessage: PendingMessage) => {
   const { conversationId, file } = pendingMessage;
   if (file?.isVoiceMessage && file.type === 'audio/ogg') await rebuildOggFile(file.uri);
+  const message = { ...pendingMessage, file: file && (await fitPhoto(file)) };
   return ConversationService.sendMessage(
     conversationId,
-    buildCreatePayload(pendingMessage),
-    getSendMessageConfig(pendingMessage),
+    buildCreatePayload(message),
+    getSendMessageConfig(message),
   );
 };
 
@@ -125,13 +127,16 @@ export const conversationActions = {
       }
     },
   ),
-  sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload>(
+  sendMessage: createAsyncThunk<SendMessageAPIResponse, SendMessagePayload | PendingMessage>(
     'conversations/sendMessage',
-    async (sendMessagePayload, { dispatch, getState, rejectWithValue }) => {
-      const pendingMessage = createPendingMessage({
-        accountId: selectCurrentUserAccountId(getState() as RootState),
-        ...sendMessagePayload,
-      });
+    async (message, { dispatch, getState, rejectWithValue }) => {
+      const pendingMessage =
+        'echoId' in message
+          ? message
+          : createPendingMessage({
+              accountId: selectCurrentUserAccountId(getState() as RootState),
+              ...message,
+            });
 
       try {
         dispatch({
@@ -177,6 +182,27 @@ export const conversationActions = {
       }
     },
   ),
+  /** Sends one message at a time, so that the server keeps their order. */
+  sendMessages:
+    (payloads: SendMessagePayload[]): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+      const accountId = selectCurrentUserAccountId(getState());
+      const queue = payloads.map(payload => createPendingMessage({ accountId, ...payload }));
+      for (let index = 0; index < queue.length; index += 1) {
+        const wasForgottenOnLogout = index > 0 && isConfirmed(getState(), queue[index]);
+        if (wasForgottenOnLogout) return;
+        // Stored while they wait, so that none is lost if the app closes. The new time keeps them
+        // below the ones already sent.
+        const createdAt = Math.floor(Date.now() / 1000);
+        queue.slice(index).forEach(message =>
+          dispatch({
+            type: 'conversation/addOrUpdateMessage',
+            payload: { ...message, createdAt, isQueued: true },
+          }),
+        );
+        await dispatch(conversationActions.sendMessage({ ...queue[index], createdAt }));
+      }
+    },
   /** Keeps a message in its conversation, ready to be sent with a retry. */
   saveUnsentMessage:
     (payload: SendMessagePayload): AppThunk =>

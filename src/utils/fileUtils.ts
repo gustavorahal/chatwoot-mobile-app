@@ -1,3 +1,4 @@
+import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
 import { expandTabs } from './expandTabs';
 
 export const findFileSize = (bytes: number) => {
@@ -6,6 +7,9 @@ export const findFileSize = (bytes: number) => {
   }
   return bytes / (1024 * 1024);
 };
+
+export const canUpload = (bytes?: number) =>
+  bytes !== undefined && findFileSize(bytes) <= MAXIMUM_FILE_UPLOAD_SIZE;
 
 export const getDisplayFileName = (fileName: string) => {
   try {

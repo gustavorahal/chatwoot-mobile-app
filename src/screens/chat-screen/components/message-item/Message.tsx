@@ -36,11 +36,13 @@ import {
 } from '@/constants';
 import i18n from '@/i18n';
 import Clipboard from '@react-native-clipboard/clipboard';
-import { CopyIcon, Trash, ReplyIcon, TranslateIcon } from '@/svg-icons';
+import { CopyIcon, Trash, ReplyIcon, SaveIcon, ShareIcon, TranslateIcon } from '@/svg-icons';
 import { setQuoteMessage } from '@/store/conversation/sendMessageSlice';
 import { removeUnsentMessage } from '@/store/conversation/conversationSlice';
 import { inboxSupportsReplyTo, isAWhatsAppChannel } from '@/utils';
 import { isUnsentMessage } from '@/utils/messageUtils';
+import { getDownloadableUrls } from '@/utils/attachmentUtils';
+import { saveToGallery, shareFile } from '@/utils/receivedMedia';
 import { MenuOption, MessageMenu } from '../message-menu';
 import { Alert, View, Text } from 'react-native';
 import { useContainerWidth } from '@/context';
@@ -509,6 +511,25 @@ export const MessageComponent = (props: MessageComponentProps) => {
         destructive: false,
       });
     }
+
+    const downloadable = getDownloadableUrls(message);
+    if (downloadable.gallery.length > 0) {
+      menuOptions.push({
+        title: i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.SAVE_TO_GALLERY'),
+        icon: <SaveIcon />,
+        handleOnPressMenuOption: () => saveToGallery(downloadable.gallery),
+        destructive: false,
+      });
+    }
+    downloadable.all.forEach((url, index, { length }) => {
+      const title = i18n.t('CONVERSATION.LONG_PRESS_ACTIONS.SHARE');
+      menuOptions.push({
+        title: length > 1 ? `${title} (${index + 1})` : title,
+        icon: <ShareIcon />,
+        handleOnPressMenuOption: () => shareFile(url),
+        destructive: false,
+      });
+    });
 
     if ((hasAttachments || hasText) && messageStatus !== MESSAGE_STATUS.PROGRESS) {
       menuOptions.push({

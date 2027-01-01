@@ -107,6 +107,8 @@ export interface AttachmentFile {
   fileSize?: number;
   originalPath?: string;
   isVoiceMessage?: boolean;
+  /** WhatsApp refuses photos that are too large or not JPEG or PNG. */
+  isForWhatsApp?: boolean;
 }
 
 export interface SendMessagePayload {
@@ -139,6 +141,8 @@ export interface PendingMessage extends SendMessagePayload {
   attachments: { id: string; fileType?: string; dataUrl?: string }[] | null;
   /** The app lost contact while sending, so the server may have the message already. */
   mayHaveBeenSent?: boolean;
+  /** Waits for the messages before it, so the server cannot have it yet. */
+  isQueued?: boolean;
   senderId: number;
   senderType: string;
 }

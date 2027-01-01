@@ -195,7 +195,7 @@
     "TYPING": "typing",
     "ALL_CONVERSATION_LOADED": "All conversations loaded",
     "ASSIGN": "Assign conversation",
-    "FILE_SIZE_LIMIT": "File exceeds the 5MB attachment limit",
+    "FILE_SIZE_LIMIT": "File exceeds the 20MB attachment limit",
     "SHARE": "Share conversation",
     "DETAILS": "Details",
     "LABELS": "Conversation labels",
@@ -343,8 +343,14 @@
       "COPY": "Copy",
       "REPLY": "Reply",
       "DELETE_MESSAGE": "Delete message",
-      "TRANSLATE": "Translate"
+      "TRANSLATE": "Translate",
+      "SAVE_TO_GALLERY": "Save to gallery",
+      "SHARE": "Share"
     },
+    "STILL_DOWNLOADING": "Still downloading, please wait",
+    "SAVE_TO_GALLERY_SUCCESS": "Saved to gallery",
+    "SAVE_TO_GALLERY_ERROR": "Could not save to gallery",
+    "SHARE_ERROR": "Could not share this file",
     "FAILED_TO_SEND": "Failed to send",
     "RETRY_MESSAGE": "Retry",
     "RETRY_MESSAGE_ERROR": "Failed to retry message",
@@ -627,6 +633,7 @@
     }
   },
   "CONVERSATION_ATTACHMENT": {
+    "SEND_AS_DOCUMENT": "Send photos as documents, in original quality",
     "OPTIONS": {
       "PHOTOS": "Photos",
       "CAMERA": "Camera",

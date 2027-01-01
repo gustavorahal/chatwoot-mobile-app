@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { Asset } from 'react-native-image-picker';
 import { Message } from '@/types';
 import { RootState } from '@/store';
+import { isPhoto } from '@/utils/photoFit';
 
 export type EmailDraft = {
   conversationId: number | null;
@@ -19,12 +20,15 @@ const emptyEmailDraft: EmailDraft = {
   bcc: '',
 };
 
+/** `isDocument` sends a photo as the original file instead of as an image. */
+export type PickedFile = Asset & { isDocument?: boolean };
+
 export interface SendMessageState {
   emailDraft: EmailDraft;
   // Keyed by conversation id
   drafts: Record<number, string>;
   isPrivateMessage: boolean;
-  attachments: Asset[];
+  attachments: PickedFile[];
   quoteMessage: Message | null;
 }
 
@@ -83,6 +87,11 @@ const sendMessageSlice = createSlice({
     deleteAttachment: (state, action: PayloadAction<number>) => {
       state.attachments.splice(action.payload, 1);
     },
+    setPhotosAsDocuments: (state, action: PayloadAction<boolean>) => {
+      state.attachments.forEach(attachment => {
+        if (isPhoto(attachment.type)) attachment.isDocument = action.payload;
+      });
+    },
     resetAttachments: state => {
       state.attachments = [];
     },
@@ -116,6 +125,7 @@ export const {
   togglePrivateMessage,
   updateAttachments,
   deleteAttachment,
+  setPhotosAsDocuments,
   resetAttachments,
   setQuoteMessage,
   resetSentMessage,

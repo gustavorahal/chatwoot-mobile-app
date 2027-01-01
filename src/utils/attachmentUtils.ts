@@ -1,5 +1,8 @@
 import { ATTACHMENT_TYPES } from '@/constants';
-import { ImageMetadata } from '@/types';
+import type { AttachmentFile } from '@/store/conversation/conversationTypes';
+import type { PickedFile } from '@/store/conversation/sendMessageSlice';
+import { ImageMetadata, Message } from '@/types';
+import { isUnsentMessage } from './messageUtils';
 
 // Attachments render grouped by type rather than in payload order: media, then
 // audio, then files.
@@ -27,3 +30,26 @@ export const groupAttachmentsByType = (attachments: ImageMetadata[]) => {
     locations: ofType(ATTACHMENT_TYPES.LOCATION),
   };
 };
+
+/** What the long-press menu can save to the gallery and share. */
+export const getDownloadableUrls = (message: Message) => {
+  const attachments = isUnsentMessage(message) ? [] : (message.attachments ?? []);
+  const { media, recordings, files } = groupAttachmentsByType(attachments);
+  const toUrls = (group: ImageMetadata[]) => group.flatMap(({ dataUrl }) => dataUrl || []);
+  return { gallery: toUrls(media), all: toUrls([...media, ...recordings, ...files]) };
+};
+
+/**
+ * The server takes the kind of attachment from this content type, not from the file itself. What is
+ * not an image, audio or video goes to WhatsApp as a document, which keeps the original file.
+ */
+export const toAttachmentFile = (
+  { uri, type, fileName, fileSize, isDocument }: PickedFile,
+  isForWhatsApp: boolean,
+): AttachmentFile => ({
+  uri: uri ?? '',
+  type: isDocument || !type ? 'application/octet-stream' : type,
+  fileName: fileName ?? '',
+  fileSize,
+  isForWhatsApp,
+});

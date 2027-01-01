@@ -1,0 +1,122 @@
+diff --git a/android/src/main/java/nandorojo/modules/galeria/GaleriaModule.kt b/android/src/main/java/nandorojo/modules/galeria/GaleriaModule.kt
+index 3cd701ad58bd8887c604a5679c047c2eae230b7d..f8ab7cfb68aeafa4ccdf84fcbae6632e4c7c1ec8 100644
+--- a/android/src/main/java/nandorojo/modules/galeria/GaleriaModule.kt
++++ b/android/src/main/java/nandorojo/modules/galeria/GaleriaModule.kt
+@@ -19,7 +19,8 @@ class GaleriaModule : Module() {
+             Events(
+                 "onIndexChange",
+                 "onLongPress",
+-                "onDismiss"
++                "onDismiss",
++                "onPressOverlayAction"
+             )
+             // Defines a setter for the `name` prop.
+             Prop("theme") { view: GaleriaView, theme: Theme ->
+@@ -37,6 +38,9 @@ class GaleriaModule : Module() {
+             Prop("edgeToEdge") { view: GaleriaView, edgeToEdge: Boolean ->
+                 view.edgeToEdge = edgeToEdge
+             }
++            Prop("overlayActions") { view: GaleriaView, overlayActions: Array<String> ->
++                view.overlayActions = overlayActions
++            }
+             Prop("transitionOffsetY") { view: GaleriaView, transitionOffsetY: Int? ->
+                 view.transitionOffsetY = transitionOffsetY
+             }
+diff --git a/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt b/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
+index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1dc3f529e 100644
+--- a/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
++++ b/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
+@@ -6,11 +6,15 @@ import android.app.Activity
+ import android.content.Context
+ import android.content.ContextWrapper
+ import android.graphics.Color
++import android.graphics.drawable.GradientDrawable
+ import android.os.Handler
+ import android.os.Looper
++import android.view.Gravity
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.TextView
+ import androidx.annotation.Keep
+ import androidx.lifecycle.ViewModelProvider
+ import androidx.lifecycle.ViewModelStoreOwner
+@@ -22,6 +26,7 @@ import com.github.iielse.imageviewer.ImageViewerBuilder
+ import com.github.iielse.imageviewer.ImageViewerDialogFragment
+ import com.github.iielse.imageviewer.R
+ import com.github.iielse.imageviewer.core.ImageLoader
++import com.github.iielse.imageviewer.core.OverlayCustomizer
+ import com.github.iielse.imageviewer.core.Photo
+ import com.github.iielse.imageviewer.core.SimpleDataProvider
+ import com.github.iielse.imageviewer.core.Transformer
+@@ -52,6 +57,8 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+     val onIndexChange by EventDispatcher()
+     val onLongPress by EventDispatcher()
+     val onDismiss by EventDispatcher()
++    val onPressOverlayAction by EventDispatcher()
++    var overlayActions: Array<String> = emptyArray()
+     var theme: Theme = Theme.Dark
+     var initialIndex: Int = 0
+     var disableHiddenOriginalImage = false
+@@ -115,6 +122,10 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+                         }
+                     }
+                 )
++                viewer.setOverlayCustomizer(object : OverlayCustomizer {
++                    override fun provideView(parent: ViewGroup): View? =
++                        if (overlayActions.isEmpty()) null else createOverlay(parent.context)
++                })
+                 viewer.setViewerFactory(object : ImageViewerDialogFragment.Factory() {
+                     override fun build() = EdgeToEdgeImageViewerDialogFragment(
+                         isAppearanceLightSystemBars =
+@@ -162,6 +173,33 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+         }
+     }
+ 
++    private fun createOverlay(context: Context): View {
++        val dp = context.resources.displayMetrics.density
++        return LinearLayout(context).apply {
++            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
++            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
++            // Keeps the buttons above the navigation bar.
++            fitsSystemWindows = true
++            overlayActions.forEachIndexed { index, label ->
++                val button = TextView(context).apply {
++                    text = label
++                    textSize = 15f
++                    setTextColor(Color.WHITE)
++                    setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
++                    background = GradientDrawable().apply {
++                        cornerRadius = 24 * dp
++                        setColor(Color.argb(180, 40, 40, 40))
++                    }
++                    setOnClickListener { onPressOverlayAction(mapOf("index" to index)) }
++                }
++                addView(button, LinearLayout.LayoutParams(
++                    LinearLayout.LayoutParams.WRAP_CONTENT,
++                    LinearLayout.LayoutParams.WRAP_CONTENT
++                ).apply { setMargins((6 * dp).toInt(), 0, (6 * dp).toInt(), (20 * dp).toInt()) })
++            }
++        }
++    }
++
+     private fun setupConfig() {
+         Config.TRANSITION_OFFSET_Y = transitionOffsetY ?: when (edgeToEdge) {
+             true -> 0
+diff --git a/build/Galeria.types.d.ts b/build/Galeria.types.d.ts
+index a93bfcc50b2d97ea6aa0562adb96604cec153535..142248621d7d7fc5038bbfd3575dc59b9a40c0df 100644
+--- a/build/Galeria.types.d.ts
++++ b/build/Galeria.types.d.ts
+@@ -30,6 +30,11 @@ export interface GaleriaViewProps {
+     onLongPress?: (event: GaleriaLongPressEvent) => void;
+     onPressRightNavItemIcon?: (event: GaleriaRightNavItemPressedEvent) => void;
+     onDismiss?: (event: GaleriaDismissEvent) => void;
++    /** Android only: labels of the buttons shown over the full-screen image. */
++    overlayActions?: string[];
++    onPressOverlayAction?: (event: NativeSyntheticEvent<{
++        index: number;
++    }>) => void;
+     hideBlurOverlay?: boolean;
+     hidePageIndicators?: boolean;
+ }

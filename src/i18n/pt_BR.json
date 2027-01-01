@@ -195,7 +195,7 @@
     "TYPING": "digitando",
     "ALL_CONVERSATION_LOADED": "Todas as conversas foram carregadas",
     "ASSIGN": "Atribuir conversa",
-    "FILE_SIZE_LIMIT": "O arquivo excede o limite de anexos de 5MB",
+    "FILE_SIZE_LIMIT": "O arquivo excede o limite de anexos de 20MB",
     "SHARE": "Compartilhar",
     "DETAILS": "Detalhes",
     "LABELS": "Etiquetas da conversa",
@@ -343,8 +343,14 @@
       "COPY": "Copiar",
       "REPLY": "Responder",
       "DELETE_MESSAGE": "Apagar mensagem",
-      "TRANSLATE": "Traduzir"
+      "TRANSLATE": "Traduzir",
+      "SAVE_TO_GALLERY": "Salvar na galeria",
+      "SHARE": "Compartilhar"
     },
+    "STILL_DOWNLOADING": "Ainda baixando, aguarde",
+    "SAVE_TO_GALLERY_SUCCESS": "Salvo na galeria",
+    "SAVE_TO_GALLERY_ERROR": "Não foi possível salvar na galeria",
+    "SHARE_ERROR": "Não foi possível compartilhar este arquivo",
     "FAILED_TO_SEND": "Não enviada",
     "RETRY_MESSAGE": "Tentar de novo",
     "RETRY_MESSAGE_ERROR": "Não foi possível reenviar a mensagem",
@@ -627,6 +633,7 @@
     }
   },
   "CONVERSATION_ATTACHMENT": {
+    "SEND_AS_DOCUMENT": "Enviar fotos como documento, na qualidade original",
     "OPTIONS": {
       "PHOTOS": "Fotos",
       "CAMERA": "Câmera",

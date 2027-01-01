@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Switch } from 'react-native';
 import { Asset } from 'react-native-image-picker';
 import Animated, {
   LinearTransition,
@@ -16,7 +16,15 @@ import { AttachFileIcon } from '@/svg-icons';
 import { useScaleAnimation } from '@/utils';
 import { Icon } from '@/components-next/common';
 import { useAppDispatch, useAppSelector } from '@/hooks';
-import { selectAttachments, deleteAttachment } from '@/store/conversation/sendMessageSlice';
+import {
+  selectAttachments,
+  deleteAttachment,
+  setPhotosAsDocuments,
+} from '@/store/conversation/sendMessageSlice';
+import { canUpload } from '@/utils/fileUtils';
+import { isPhoto } from '@/utils/photoFit';
+import { showToast } from '@/utils/toastUtils';
+import i18n from '@/i18n';
 
 export const PlayIcon = () => {
   return (
@@ -242,7 +250,40 @@ const AttachedFile = (props: AttachedFileProps) => {
   );
 };
 
-export const AttachedMedia = () => {
+const SendAsDocumentSwitch = () => {
+  const tailwind = useTailwind();
+  const dispatch = useAppDispatch();
+  const photos = useAppSelector(selectAttachments).filter(({ type }) => isPhoto(type));
+
+  const handleChange = (isDocument: boolean) => {
+    if (isDocument && !photos.every(({ fileSize }) => canUpload(fileSize))) {
+      showToast({ message: i18n.t('CONVERSATION.FILE_SIZE_LIMIT') });
+      return;
+    }
+    dispatch(setPhotosAsDocuments(isDocument));
+  };
+
+  if (photos.length === 0) return null;
+
+  return (
+    <Animated.View style={tailwind.style('flex-row items-center px-4 pt-3 gap-3')}>
+      <Animated.Text
+        style={tailwind.style(
+          'flex-1 text-sm leading-[18px] tracking-[0.24px] font-inter-normal-20 text-gray-950',
+        )}>
+        {i18n.t('CONVERSATION_ATTACHMENT.SEND_AS_DOCUMENT')}
+      </Animated.Text>
+      <Switch
+        accessibilityLabel={i18n.t('CONVERSATION_ATTACHMENT.SEND_AS_DOCUMENT')}
+        trackColor={{ true: tailwind.color('bg-blue-800') as string }}
+        onValueChange={handleChange}
+        value={photos.every(({ isDocument }) => isDocument)}
+      />
+    </Animated.View>
+  );
+};
+
+export const AttachedMedia = ({ canSendAsDocument }: { canSendAsDocument: boolean }) => {
   const tailwind = useTailwind();
   const attachments = useAppSelector(selectAttachments);
 
@@ -270,6 +311,7 @@ export const AttachedMedia = () => {
         // @ts-expect-error - FlatList keyExtractor expects string but Asset.uri is string
         keyExtractor={(item: Asset) => item.uri}
       />
+      {canSendAsDocument ? <SendAsDocumentSwitch /> : null}
     </Animated.View>
   ) : null;
 };
