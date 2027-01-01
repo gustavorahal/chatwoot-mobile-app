@@ -10,7 +10,8 @@ import type { ImageCellProps, ImageContainerProps } from '@/hooks/useImageDimens
 
 /** Buttons over the full-screen photo. A photo that is still being sent is already on the phone. */
 const getViewerActions = (imageSrc: string) => {
-  if (!imageSrc.startsWith('http')) return {};
+  // Galeria keeps the buttons of the previous photo unless it gets an empty list.
+  if (!imageSrc.startsWith('http')) return { overlayActions: [] };
   const actions = [
     { key: 'SAVE_TO_GALLERY', run: () => saveToGallery([imageSrc]) },
     { key: 'SHARE', run: () => shareFile(imageSrc) },

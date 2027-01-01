@@ -23,10 +23,10 @@ index 3cd701ad58bd8887c604a5679c047c2eae230b7d..f8ab7cfb68aeafa4ccdf84fcbae6632e
                  view.transitionOffsetY = transitionOffsetY
              }
 diff --git a/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt b/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
-index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1dc3f529e 100644
+index fa79ea6dd4139e8752165cb3406e666e76be5bae..1b7e6b3893626948c953811aba2bff968b73aaaf 100644
 --- a/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
 +++ b/android/src/main/java/nandorojo/modules/galeria/GaleriaView.kt
-@@ -6,11 +6,15 @@ import android.app.Activity
+@@ -6,12 +6,18 @@ import android.app.Activity
  import android.content.Context
  import android.content.ContextWrapper
  import android.graphics.Color
@@ -40,9 +40,12 @@ index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1
 +import android.widget.LinearLayout
 +import android.widget.TextView
  import androidx.annotation.Keep
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
  import androidx.lifecycle.ViewModelProvider
  import androidx.lifecycle.ViewModelStoreOwner
-@@ -22,6 +26,7 @@ import com.github.iielse.imageviewer.ImageViewerBuilder
+ import androidx.recyclerview.widget.RecyclerView
+@@ -22,6 +28,7 @@ import com.github.iielse.imageviewer.ImageViewerBuilder
  import com.github.iielse.imageviewer.ImageViewerDialogFragment
  import com.github.iielse.imageviewer.R
  import com.github.iielse.imageviewer.core.ImageLoader
@@ -50,7 +53,7 @@ index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1
  import com.github.iielse.imageviewer.core.Photo
  import com.github.iielse.imageviewer.core.SimpleDataProvider
  import com.github.iielse.imageviewer.core.Transformer
-@@ -52,6 +57,8 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+@@ -52,6 +59,8 @@ class GaleriaView(context: Context) : ViewGroup(context) {
      val onIndexChange by EventDispatcher()
      val onLongPress by EventDispatcher()
      val onDismiss by EventDispatcher()
@@ -59,7 +62,7 @@ index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1
      var theme: Theme = Theme.Dark
      var initialIndex: Int = 0
      var disableHiddenOriginalImage = false
-@@ -115,6 +122,10 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+@@ -115,6 +124,10 @@ class GaleriaView(context: Context) : ViewGroup(context) {
                          }
                      }
                  )
@@ -70,7 +73,7 @@ index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1
                  viewer.setViewerFactory(object : ImageViewerDialogFragment.Factory() {
                      override fun build() = EdgeToEdgeImageViewerDialogFragment(
                          isAppearanceLightSystemBars =
-@@ -162,6 +173,33 @@ class GaleriaView(context: Context) : ViewGroup(context) {
+@@ -162,6 +175,39 @@ class GaleriaView(context: Context) : ViewGroup(context) {
          }
      }
  
@@ -80,7 +83,13 @@ index fa79ea6dd4139e8752165cb3406e666e76be5bae..fe17420878d03e8cebe3124a6ebf7cd1
 +            layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
 +            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
 +            // Keeps the buttons above the navigation bar.
-+            fitsSystemWindows = true
++            ViewCompat.setOnApplyWindowInsetsListener(this) { view, insets ->
++                val bars = insets.getInsets(
++                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
++                )
++                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
++                insets
++            }
 +            overlayActions.forEachIndexed { index, label ->
 +                val button = TextView(context).apply {
 +                    text = label
