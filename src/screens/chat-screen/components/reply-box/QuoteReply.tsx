@@ -18,6 +18,8 @@ import { selectQuoteMessage, setQuoteMessage } from '@/store/conversation/sendMe
 import { VideoBubblePlayer } from '../message-components';
 import { Message } from '@/types';
 import { appFont } from '@/theme/appFont';
+import i18n from '@/i18n';
+import { getFileTypeName } from '@/utils/messageUtils';
 
 const AudioIcon = () => {
   const tailwind = useTailwind();
@@ -140,7 +142,7 @@ export const QuoteReply = () => {
             style={tailwind.style(
               'text-cxs tracking-[0.32px] leading-[15px] font-inter-420-20 text-blackA-A11',
             )}>
-            Replying to {quoteMessage?.sender?.name}
+            {i18n.t('CONVERSATION.REPLYING_TO', { name: quoteMessage?.sender?.name || '' })}
           </Animated.Text>
         </Animated.View>
         <Animated.View style={tailwind.style('pt-0.5')}>
@@ -168,7 +170,7 @@ export const QuoteReply = () => {
             )
           ) : (
             <Text style={tailwind.style('text-md font-inter-normal-20 tracking-[0.32px]')}>
-              {quoteMessage?.attachments?.[0]?.fileType}
+              {getFileTypeName(quoteMessage?.attachments?.[0]?.fileType)}
             </Text>
           )}
         </Animated.View>

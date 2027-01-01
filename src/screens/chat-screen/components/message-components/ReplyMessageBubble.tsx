@@ -11,6 +11,8 @@ import { expandTabs } from '@/utils/expandTabs';
 import { Icon } from '@/components-next';
 import { MarkdownBubble } from './MarkdownBubble';
 import { MESSAGE_VARIANTS, TEXT_MAX_WIDTH } from '@/constants';
+import i18n from '@/i18n';
+import { getFileTypeName } from '@/utils/messageUtils';
 
 type ReplyMessageBubbleProps = {
   replyMessage: Message;
@@ -72,7 +74,7 @@ export const ReplyMessageBubble = (props: ReplyMessageBubbleProps) => {
             style={tailwind.style(
               'text-cxs font-inter-420-20 leading-[14.95px] tracking-[0.32px] text-blackA-A11',
             )}>
-            Replying to {replyMessageItem?.sender?.name}
+            {i18n.t('CONVERSATION.REPLYING_TO', { name: replyMessageItem?.sender?.name || '' })}
           </Animated.Text>
           {hasAttachments ? (
             <Animated.View style={tailwind.style('py-[3px] flex flex-row items-center')}>
@@ -81,7 +83,7 @@ export const ReplyMessageBubble = (props: ReplyMessageBubbleProps) => {
                 style={tailwind.style(
                   'text-[14px] font-inter-normal-20 leading-[19.6px] tracking-[0.16px] text-gray-950 pl-1.5',
                 )}>
-                {replyMessageItem?.attachments[0].fileType}
+                {getFileTypeName(replyMessageItem?.attachments[0].fileType)}
               </Animated.Text>
             </Animated.View>
           ) : null}

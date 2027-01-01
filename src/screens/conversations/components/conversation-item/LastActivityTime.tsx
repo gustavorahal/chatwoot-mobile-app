@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { NativeView } from '@/components-next/native-components';
-import { formatTimeToShortForm, formatRelativeTime } from '@/utils/dateTimeUtils';
+import { formatListTime } from '@/utils/dateTimeUtils';
 import { IOS_LIST_TEXT, useIOSListText } from '@/utils/listTypography';
 
 // Constants from Vue component
@@ -40,7 +40,7 @@ export const LastActivityTime = ({ timestamp }: LastActivityTimeProps) => {
     return () => clearTimeout(timer);
   }, [timestamp]);
 
-  const lastActivityTime = formatTimeToShortForm(formatRelativeTime(timestamp));
+  const lastActivityTime = formatListTime(timestamp);
 
   return (
     <NativeView>

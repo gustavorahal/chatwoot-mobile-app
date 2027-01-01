@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as Sentry from '@sentry/react-native';
 
+import i18n from '@/i18n';
 import { CaretRight } from '@/svg-icons';
 import { AttributeListType } from '@/types';
 import { Icon } from '@/components-next/common';
@@ -28,7 +29,7 @@ const AttributeItem = (props: AttributeItemProps) => {
     if (formattedValue) {
       try {
         Clipboard.setString(formattedValue);
-        showToast({ message: `${listItem.title} copied to clipboard` });
+        showToast({ message: i18n.t('CONTACT_DETAILS.COPIED', { title: listItem.title }) });
       } catch (error) {
         Sentry.captureException(error);
       }
@@ -36,7 +37,9 @@ const AttributeItem = (props: AttributeItemProps) => {
   };
 
   const formattedDate = useMemo(() => {
-    return listItem.subtitle ? new Date(listItem.subtitle).toLocaleDateString() : '';
+    return listItem.subtitle
+      ? new Date(listItem.subtitle).toLocaleDateString(i18n.locale.replace('_', '-'))
+      : '';
   }, [listItem.subtitle]);
 
   const formattedValue = useMemo(() => {
@@ -44,7 +47,9 @@ const AttributeItem = (props: AttributeItemProps) => {
       return formattedDate;
     }
     if (listItem.type === 'checkbox') {
-      return listItem.subtitle ? 'Yes' : 'No';
+      return i18n.t(
+        `CONVERSATION.REQUIRED_ATTRIBUTES.CHECKBOX.${listItem.subtitle ? 'YES' : 'NO'}`,
+      );
     }
     return formatAttributeValue(listItem.subtitle);
   }, [listItem.type, listItem.subtitle, formattedDate]);

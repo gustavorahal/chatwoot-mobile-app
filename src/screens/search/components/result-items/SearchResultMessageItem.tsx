@@ -14,6 +14,7 @@ import { useAppSelector } from '@/hooks';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import { LastActivityTime } from '@/screens/conversations/components/conversation-item/LastActivityTime';
 import { ConversationId } from '@/screens/conversations/components/conversation-item/ConversationId';
+import i18n from '@/i18n';
 
 type SearchResultMessageItemProps = {
   message: Message;
@@ -29,7 +30,7 @@ export const SearchResultMessageItem = ({
   isLast = false,
 }: SearchResultMessageItemProps) => {
   const tailwind = useTailwind();
-  const senderName = message.sender?.name || 'Bot';
+  const senderName = message.sender?.name || i18n.t('CONVERSATION.BOT');
   const conversationId = message.conversationId;
   const inboxId = message.inboxId;
   const inbox = useAppSelector(state => (inboxId ? selectInboxById(state, inboxId) : null));
@@ -116,7 +117,7 @@ export const SearchResultMessageItem = ({
                     'font-inter-normal-20 text-amber-700',
                     IOS_LIST_TEXT.footnote,
                   )}>
-                  Private note
+                  {i18n.t('CONVERSATION.PRIVATE_NOTE_SHORT')}
                 </Animated.Text>
               </Animated.View>
             )}
@@ -173,7 +174,7 @@ export const SearchResultMessageItem = ({
                     style={tailwind.style(
                       'text-sm font-inter-420-20 leading-[17px] text-amber-700',
                     )}>
-                    Private note
+                    {i18n.t('CONVERSATION.PRIVATE_NOTE_SHORT')}
                   </Animated.Text>
                 </Animated.View>
               </>
@@ -186,7 +187,7 @@ export const SearchResultMessageItem = ({
             <Animated.Text numberOfLines={2}>
               <Animated.Text
                 style={tailwind.style('text-sm font-inter-420-20 leading-[17px] text-gray-600')}>
-                {senderName} wrote:{' '}
+                {i18n.t('SEARCH.SENDER_WROTE', { name: senderName })}{' '}
               </Animated.Text>
               <HighlightedText
                 text={messageContent}

@@ -10,8 +10,7 @@ import type { Notification } from '@/types/Notification';
 import type { MarkAsReadPayload } from '@/store/notification/notificationTypes';
 import { MarkAsRead, MarkAsUnRead, DeleteIcon } from '@/svg-icons';
 import { InboxItem } from './InboxItem';
-import { formatRelativeTime } from '@/utils/dateTimeUtils';
-import { formatTimeToShortForm } from '@/utils/dateTimeUtils';
+import { formatListTime } from '@/utils/dateTimeUtils';
 import { Icon, Swipeable } from '@/components-next';
 import { selectInboxById } from '@/store/inbox/inboxSelectors';
 import i18n from '@/i18n';
@@ -123,10 +122,10 @@ export const InboxItemContainerComponent = (props: InboxItemContainerProps) => {
     }
   };
 
-  const lastActivityAt = useCallback(() => {
-    const time = formatRelativeTime(item.lastActivityAt);
-    return formatTimeToShortForm(time, true);
-  }, [item.lastActivityAt]);
+  const lastActivityAt = useCallback(
+    () => formatListTime(item.lastActivityAt, true),
+    [item.lastActivityAt],
+  );
 
   const inbox = useAppSelector(state => selectInboxById(state, inboxId));
 

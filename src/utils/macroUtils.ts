@@ -1,4 +1,5 @@
 import { Agent, Label, Macro, Team } from '@/types';
+import i18n from '@/i18n';
 
 // change_status is accepted by the API with the status stored as raw JSON, so a
 // resolving param can be either the enum name or its integer value.
@@ -98,7 +99,7 @@ export const emptyMacro = {
 
 export const resolveActionName = (key: string) => {
   const action = MACRO_ACTION_TYPES.find(i => i.key === key);
-  return action ? action.label : '';
+  return action ? i18n.t(`MACRO.STEPS.${key.toUpperCase()}`) : '';
 };
 
 export const resolveTeamIds = (teams: Team[], ids: number[]) => {

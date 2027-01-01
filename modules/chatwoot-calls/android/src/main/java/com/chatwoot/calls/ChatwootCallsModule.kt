@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.media.AudioManager
 import android.os.Bundle
+import androidx.core.app.NotificationManagerCompat
 import com.twilio.voice.Call
 import com.twilio.voice.CallException
 import com.twilio.voice.ConnectOptions
@@ -234,6 +235,14 @@ class ChatwootCallsModule : Module() {
     Function("cancelCallNotification") { keepRinging: List<String>? ->
       CallNotification.deferRinging(keepRinging.orEmpty())
       CallNotification.cancel(context)
+    }
+
+    // Firebase shows the other pushes itself, each under its own tag.
+    Function("clearDeliveredNotifications") { ->
+      val manager = NotificationManagerCompat.from(context)
+      manager.activeNotifications
+        .filter { it.notification.group != CallNotification.GROUP_CALLS }
+        .forEach { manager.cancel(it.tag, it.id) }
     }
 
     Function("reportCallState") { state: String, callSid: String? ->

@@ -22,6 +22,7 @@
     "ERROR": "Invalid installation url"
   },
   "LOGIN": {
+    "OR": "OR",
     "TITLE": "Log in to your account",
     "DESCRIPTION": "You are connected to {{baseUrl}}.",
     "EMAIL": "Email",
@@ -184,6 +185,19 @@
     "DOWNLOAD": "Download",
     "TODAY": "Today",
     "YESTERDAY": "Yesterday",
+    "FILE_TYPES": {
+      "image": "image",
+      "audio": "audio",
+      "video": "video",
+      "file": "file",
+      "location": "location",
+      "contact": "contact"
+    },
+    "SELECT_ACTION": "Select action",
+    "REPLYING_TO": "Replying to %{name}",
+    "SEE_ON_MAP": "See on map",
+    "UNASSIGNED_OPTION": "None",
+    "UNDEFINED_VARIABLES": "You have %{count} undefined variable(s) in your message: %{variables}. Please check and try again with valid variables.",
     "TYPE_MESSAGE": "Type message",
     "EXPAND_REPLY": "Expand reply",
     "COMPOSE": {
@@ -214,6 +228,7 @@
     },
     "BOT": "Bot",
     "EMAIL_HEAD": {
+      "PLACEHOLDER": "Emails separated by commas",
       "TO": "To",
       "CC": "Cc",
       "BCC": "Bcc",
@@ -590,6 +605,7 @@
     "CLIPBOARD_SUCCESS": "Copied to clipboard"
   },
   "CONTACT_DETAILS": {
+    "COPIED": "%{title} copied to clipboard",
     "TITLE": "Contact Details",
     "EMAIL": "Email",
     "PHONE_NUMBER": "Phone Number",
@@ -607,6 +623,7 @@
     "EMPTY": "No previous conversations"
   },
   "CONVERSATION_PARTICIPANTS": {
+    "COUNT": "%{count} participants",
     "TITLE": "Participants",
     "TOTAL_PARTICIPANTS_TEXT": "%{count} people are participating.",
     "TOTAL_PARTICIPANT_TEXT": "%{count} person is participating.",
@@ -632,8 +649,20 @@
       "RESOLVED": "resolve"
     }
   },
+  "RELATIVE_TIME": {
+    "NOW": "now",
+    "MINUTES": "%{count}m",
+    "HOURS": "%{count}h"
+  },
   "CONVERSATION_ATTACHMENT": {
     "SEND_AS_DOCUMENT": "Send photos as documents, in original quality",
+    "PERMISSION_DENIED": {
+      "TITLE": "Permission Denied",
+      "PHOTOS": "The permission to access the photo library has been denied and cannot be requested again. Please enable it in your device settings if you wish to access photos from your library.",
+      "CAMERA": "The permission to access the camera has been denied and cannot be requested again. Please enable it in your device settings if you wish to use the camera feature.",
+      "CANCEL": "Cancel",
+      "OPEN_SETTINGS": "Open Settings"
+    },
     "OPTIONS": {
       "PHOTOS": "Photos",
       "CAMERA": "Camera",
@@ -733,6 +762,21 @@
     }
   },
   "MACRO": {
+    "STEPS": {
+      "ASSIGN_TEAM": "Assign a team",
+      "ASSIGN_AGENT": "Assign an agent",
+      "ADD_LABEL": "Add a label",
+      "REMOVE_LABEL": "Remove a label",
+      "REMOVE_ASSIGNED_TEAM": "Remove Assigned Team",
+      "SEND_EMAIL_TRANSCRIPT": "Send an email transcript",
+      "MUTE_CONVERSATION": "Mute conversation",
+      "SNOOZE_CONVERSATION": "Snooze conversation",
+      "RESOLVE_CONVERSATION": "Resolve conversation",
+      "SEND_ATTACHMENT": "Send Attachment",
+      "SEND_MESSAGE": "Send a message",
+      "ADD_PRIVATE_NOTE": "Add a private note",
+      "CHANGE_PRIORITY": "Change Priority"
+    },
     "TITLE": "Macros",
     "SELECT_MACRO": "Select macro",
     "ACTIONS": {
@@ -744,6 +788,12 @@
     "NO_MACROS": "No macros found"
   },
   "CONTENT_TEMPLATE": {
+    "HEADERS": {
+      "IMAGE": "Image Header",
+      "VIDEO": "Video Header",
+      "DOCUMENT": "Document Header",
+      "LOCATION": "Location Header"
+    },
     "TITLE": "Templates",
     "SELECT_TEMPLATE": "Select WhatsApp Template",
     "VARIABLES": "Variables",
@@ -764,6 +814,8 @@
     "HEADER_VARIABLES": "Header variables"
   },
   "SEARCH": {
+    "EMAIL_SUBJECT": "Email Subject",
+    "SENDER_WROTE": "%{name} wrote:",
     "PLACEHOLDER": "Type 2 or more characters to search",
     "HINT": "Search by conversation id, email, phone number, messages for better search results.",
     "ALL_RESULTS": "All Results",

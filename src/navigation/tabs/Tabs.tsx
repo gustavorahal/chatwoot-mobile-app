@@ -1,5 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
 import { authActions } from '@/store/auth/authActions';
@@ -16,7 +17,7 @@ import {
 import { selectWebSocketUrl } from '@/store/settings/settingsSelectors';
 
 import { getUserPermissions } from '@/utils/permissionUtils';
-import { useSideTabBarLayout } from '@/utils';
+import { IOS_DESIGN, useSideTabBarLayout } from '@/utils';
 import { SideToolbarProvider } from '@/context';
 import { CONVERSATION_PERMISSIONS } from 'constants/permissions';
 
@@ -98,6 +99,15 @@ export const Tabs = () => {
     clearAllDeliveredNotifications();
   }, []);
 
+  // Android keeps the app alive, so opening it is usually a resume and not a new start.
+  useEffect(() => {
+    if (IOS_DESIGN) return;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') clearAllDeliveredNotifications();
+    });
+    return () => subscription.remove();
+  }, []);
+
   const initSentry = useCallback(async () => {
     setSentryUser(user, installationUrl);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +166,8 @@ export const Tabs = () => {
     <SideToolbarProvider>
       <Tab.Navigator
         tabBar={CustomTabBar}
-        initialRouteName="Inbox"
+        initialRouteName={IOS_DESIGN ? 'Inbox' : 'Conversations'}
+        backBehavior="initialRoute"
         sceneContainerStyle={
           sideTabBar
             ? {

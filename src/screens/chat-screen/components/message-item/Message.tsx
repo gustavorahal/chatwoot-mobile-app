@@ -51,6 +51,7 @@ import { useTargetMessageAnimation } from './useTargetMessageAnimation';
 import { useMessageEntrance } from './useMessageEntrance';
 import { BubbleTail } from './BubbleTail';
 import { CaptainAvatar } from './CaptainAvatar';
+import { getMessageOrientation, shouldShowSenderAvatar } from './messageOrientation';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { useIsInDetailPane } from '@/navigation/split/SplitViewContext';
 
@@ -197,7 +198,7 @@ const MessageWrapper = ({
     : !shouldGroupWithPrevious && shouldShowAvatar;
   const isIndented = IOS_DESIGN
     ? shouldShowAvatar && !!item.sameSenderAsBelow
-    : shouldGroupWithPrevious && orientation === ORIENTATION.LEFT;
+    : shouldShowAvatar && shouldGroupWithPrevious;
   const isRight = orientation === ORIENTATION.RIGHT;
   const bubbleClass = tailwind.isDark
     ? variant === MESSAGE_VARIANTS.EMAIL
@@ -543,11 +544,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
     return menuOptions;
   };
 
-  const shouldShowAvatar = () => {
-    if (messageType === MESSAGE_TYPES.ACTIVITY) return false;
-    if (orientation() === ORIENTATION.RIGHT && !IOS_DESIGN) return false;
-    return true;
-  };
+  const shouldShowAvatar = () => shouldShowSenderAvatar(messageType, !IOS_DESIGN && isMyMessage());
 
   const isMyMessage = () => {
     if (status === MESSAGE_STATUS.PROGRESS && messageType === MESSAGE_TYPES.OUTGOING) {
@@ -567,20 +564,7 @@ export const MessageComponent = (props: MessageComponentProps) => {
     );
   };
 
-  const orientation = () => {
-    if (IOS_DESIGN) {
-      if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-      if (messageType === MESSAGE_TYPES.OUTGOING || messageType === MESSAGE_TYPES.TEMPLATE)
-        return ORIENTATION.RIGHT;
-      if (isMyMessage()) return ORIENTATION.RIGHT;
-      return ORIENTATION.LEFT;
-    }
-    if (isMyMessage()) {
-      return ORIENTATION.RIGHT;
-    }
-    if (messageType === MESSAGE_TYPES.ACTIVITY) return ORIENTATION.CENTER;
-    return ORIENTATION.LEFT;
-  };
+  const orientation = () => getMessageOrientation(messageType);
 
   const shouldGroupWithNext = () => {
     if (status === MESSAGE_STATUS.FAILED) return false;

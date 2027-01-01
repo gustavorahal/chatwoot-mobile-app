@@ -43,16 +43,15 @@ export const handleOpenPhotosLibrary = async (dispatch: AppDispatch) => {
   if (pickedAssets.didCancel) {
   } else if (pickedAssets.errorCode) {
     Alert.alert(
-      'Permission Denied',
-      pickedAssets.errorMessage ||
-        'The permission to access the photo library has been denied and cannot be requested again. Please enable it in your device settings if you wish to access photos from your library.',
+      i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.TITLE'),
+      pickedAssets.errorMessage || i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.PHOTOS'),
       [
         {
-          text: 'Cancel',
+          text: i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.CANCEL'),
           style: 'cancel',
         },
         {
-          text: 'Open Settings',
+          text: i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.OPEN_SETTINGS'),
           onPress: () => {
             // Open app settings
             Linking.openSettings();
@@ -71,15 +70,15 @@ export const handleLaunchCamera = async (dispatch: AppDispatch) => {
     async result => {
       if (RESULTS.BLOCKED === result) {
         Alert.alert(
-          'Permission Denied',
-          'The permission to access the camera has been denied and cannot be requested again. Please enable it in your device settings if you wish to use the camera feature.',
+          i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.TITLE'),
+          i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.CAMERA'),
           [
             {
-              text: 'Cancel',
+              text: i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.CANCEL'),
               style: 'cancel',
             },
             {
-              text: 'Open Settings',
+              text: i18n.t('CONVERSATION_ATTACHMENT.PERMISSION_DENIED.OPEN_SETTINGS'),
               onPress: () => {
                 // Open app settings
                 Linking.openSettings();

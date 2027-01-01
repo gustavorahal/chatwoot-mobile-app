@@ -22,6 +22,7 @@
     "ERROR": "Url de instalação inválida"
   },
   "LOGIN": {
+    "OR": "OU",
     "TITLE": "Acesse sua conta",
     "DESCRIPTION": "Você está conectado a {{baseUrl}}.",
     "EMAIL": "e-mail",
@@ -184,7 +185,20 @@
     "DOWNLOAD": "Baixar",
     "TODAY": "Hoje",
     "YESTERDAY": "Ontem",
-    "TYPE_MESSAGE": "Digite a mensagem",
+    "FILE_TYPES": {
+      "image": "imagem",
+      "audio": "áudio",
+      "video": "vídeo",
+      "file": "arquivo",
+      "location": "localização",
+      "contact": "contato"
+    },
+    "SELECT_ACTION": "Escolha uma ação",
+    "REPLYING_TO": "Respondendo a %{name}",
+    "SEE_ON_MAP": "Ver no mapa",
+    "UNASSIGNED_OPTION": "Nenhum",
+    "UNDEFINED_VARIABLES": "Sua mensagem tem %{count} variável(is) sem valor: %{variables}. Confira e tente de novo com variáveis válidas.",
+    "TYPE_MESSAGE": "Mensagem",
     "EXPAND_REPLY": "Expandir resposta",
     "COMPOSE": {
       "REPLY": "Responder",
@@ -214,6 +228,7 @@
     },
     "BOT": "Robô",
     "EMAIL_HEAD": {
+      "PLACEHOLDER": "E-mails separados por vírgulas",
       "TO": "Para",
       "CC": "Cc",
       "BCC": "CCO",
@@ -590,6 +605,7 @@
     "CLIPBOARD_SUCCESS": "Código copiado para área de transferência"
   },
   "CONTACT_DETAILS": {
+    "COPIED": "%{title}: copiado",
     "TITLE": "Detalhes do contato",
     "EMAIL": "e-mail",
     "PHONE_NUMBER": "Número de Telefone",
@@ -607,6 +623,7 @@
     "EMPTY": "Nenhuma conversa anterior"
   },
   "CONVERSATION_PARTICIPANTS": {
+    "COUNT": "%{count} participantes",
     "TITLE": "Participantes",
     "TOTAL_PARTICIPANTS_TEXT": "%{count} pessoas estão participando.",
     "TOTAL_PARTICIPANT_TEXT": "%{count} pessoa está participando.",
@@ -632,8 +649,20 @@
       "RESOLVED": "Resolver"
     }
   },
+  "RELATIVE_TIME": {
+    "NOW": "agora",
+    "MINUTES": "%{count} min",
+    "HOURS": "%{count} h"
+  },
   "CONVERSATION_ATTACHMENT": {
     "SEND_AS_DOCUMENT": "Enviar fotos como documento, na qualidade original",
+    "PERMISSION_DENIED": {
+      "TITLE": "Permissão negada",
+      "PHOTOS": "O acesso às fotos foi negado e o app não pode pedir de novo. Para enviar fotos da galeria, libere o acesso nas configurações do aparelho.",
+      "CAMERA": "O acesso à câmera foi negado e o app não pode pedir de novo. Para usar a câmera, libere o acesso nas configurações do aparelho.",
+      "CANCEL": "Cancelar",
+      "OPEN_SETTINGS": "Abrir configurações"
+    },
     "OPTIONS": {
       "PHOTOS": "Fotos",
       "CAMERA": "Câmera",
@@ -733,6 +762,21 @@
     }
   },
   "MACRO": {
+    "STEPS": {
+      "ASSIGN_TEAM": "Atribuir um time",
+      "ASSIGN_AGENT": "Atribuir um agente",
+      "ADD_LABEL": "Adicionar uma etiqueta",
+      "REMOVE_LABEL": "Remover uma etiqueta",
+      "REMOVE_ASSIGNED_TEAM": "Remover o time atribuído",
+      "SEND_EMAIL_TRANSCRIPT": "Enviar a transcrição por e-mail",
+      "MUTE_CONVERSATION": "Silenciar a conversa",
+      "SNOOZE_CONVERSATION": "Adiar a conversa",
+      "RESOLVE_CONVERSATION": "Resolver a conversa",
+      "SEND_ATTACHMENT": "Enviar um anexo",
+      "SEND_MESSAGE": "Enviar uma mensagem",
+      "ADD_PRIVATE_NOTE": "Adicionar uma nota privada",
+      "CHANGE_PRIORITY": "Alterar a prioridade"
+    },
     "TITLE": "Macros",
     "SELECT_MACRO": "Selecionar macro",
     "ACTIONS": {
@@ -744,6 +788,12 @@
     "NO_MACROS": "Nenhuma macro encontrada"
   },
   "CONTENT_TEMPLATE": {
+    "HEADERS": {
+      "IMAGE": "Cabeçalho com imagem",
+      "VIDEO": "Cabeçalho com vídeo",
+      "DOCUMENT": "Cabeçalho com documento",
+      "LOCATION": "Cabeçalho com localização"
+    },
     "TITLE": "Modelos",
     "SELECT_TEMPLATE": "Escolha um modelo do WhatsApp",
     "VARIABLES": "Variáveis",
@@ -764,6 +814,8 @@
     "HEADER_VARIABLES": "Variáveis do cabeçalho"
   },
   "SEARCH": {
+    "EMAIL_SUBJECT": "Assunto do e-mail",
+    "SENDER_WROTE": "%{name} escreveu:",
     "PLACEHOLDER": "Digite 2 ou mais caracteres para buscar",
     "HINT": "Busque por número da conversa, e-mail, telefone ou mensagens para encontrar melhor.",
     "ALL_RESULTS": "Todos os resultados",
