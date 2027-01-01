@@ -94,10 +94,11 @@ export const MessagesList = ({
     if (isFirstLoad || !newest || 'date' in newest) return;
     const senderId = newest.sender?.id ?? newest.senderId;
     if (newest.messageType !== MESSAGE_TYPES.OUTGOING || senderId !== currentUserId) return;
-    const frame = requestAnimationFrame(() => {
+    // Not cancelled on a re-render: the server confirms the same message again within milliseconds,
+    // and the list would stay short of it.
+    requestAnimationFrame(() => {
       typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
     });
-    return () => cancelAnimationFrame(frame);
   }, [newestId, newest, currentUserId, typedMessageListRef]);
 
   const handleRender = ({ item, index }: { item: Message | { date: string }; index: number }) => {

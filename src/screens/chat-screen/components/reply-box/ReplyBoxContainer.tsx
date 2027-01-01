@@ -128,6 +128,8 @@ const SHEET_APPEAR_SPRING_CONFIG = {
   stiffness: 120,
 };
 
+const DOUBLE_TAP_MS = 500;
+
 // TODO: Implement this
 // const globalConfig = {
 //   directUploadsEnabled: true,
@@ -595,7 +597,18 @@ const BottomSheetContent = () => {
     dispatch(setMessageContent({ conversationId, content: updatedContent }));
   };
 
+  // The microphone takes the place of the send button, so a double tap on send would also start a
+  // new recording.
+  const recorderClosedAt = useRef(0);
+  useEffect(() => {
+    if (!isVoiceRecorderOpen) return;
+    return () => {
+      recorderClosedAt.current = Date.now();
+    };
+  }, [isVoiceRecorderOpen]);
+
   const onPressVoiceRecordIcon = () => {
+    if (Date.now() - recorderClosedAt.current < DOUBLE_TAP_MS) return;
     if (isInCall) {
       showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.IN_CALL') });
       return;
