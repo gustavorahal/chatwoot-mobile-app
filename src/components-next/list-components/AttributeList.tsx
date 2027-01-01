@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import Clipboard from '@react-native-clipboard/clipboard';
 import * as Sentry from '@sentry/react-native';
 
+import i18n from '@/i18n';
 import { CaretRight } from '@/svg-icons';
 import { AttributeListType } from '@/types';
 import { Icon } from '@/components-next/common';
@@ -36,7 +37,9 @@ const AttributeItem = (props: AttributeItemProps) => {
   };
 
   const formattedDate = useMemo(() => {
-    return listItem.subtitle ? new Date(listItem.subtitle).toLocaleDateString() : '';
+    return listItem.subtitle
+      ? new Date(listItem.subtitle).toLocaleDateString(i18n.locale.replace('_', '-'))
+      : '';
   }, [listItem.subtitle]);
 
   const formattedValue = useMemo(() => {

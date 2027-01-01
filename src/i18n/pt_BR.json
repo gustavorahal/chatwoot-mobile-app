@@ -626,6 +626,11 @@
       "RESOLVED": "Resolver"
     }
   },
+  "RELATIVE_TIME": {
+    "NOW": "agora",
+    "MINUTES": "%{count} min",
+    "HOURS": "%{count} h"
+  },
   "CONVERSATION_ATTACHMENT": {
     "OPTIONS": {
       "PHOTOS": "Fotos",

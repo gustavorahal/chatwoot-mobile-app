@@ -626,6 +626,11 @@
       "RESOLVED": "resolve"
     }
   },
+  "RELATIVE_TIME": {
+    "NOW": "now",
+    "MINUTES": "%{count}m",
+    "HOURS": "%{count}h"
+  },
   "CONVERSATION_ATTACHMENT": {
     "OPTIONS": {
       "PHOTOS": "Photos",
