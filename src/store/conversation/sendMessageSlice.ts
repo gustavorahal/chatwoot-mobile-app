@@ -20,6 +20,8 @@ const emptyEmailDraft: EmailDraft = {
   bcc: '',
 };
 
+export const MAX_ATTACHMENTS = 10;
+
 /** `isDocument` sends a photo as the original file instead of as an image. */
 export type PickedFile = Asset & { isDocument?: boolean };
 
@@ -82,7 +84,7 @@ const sendMessageSlice = createSlice({
       state.isPrivateMessage = action.payload;
     },
     updateAttachments: (state, action: PayloadAction<Asset[]>) => {
-      state.attachments = [...state.attachments, ...action.payload];
+      state.attachments = [...state.attachments, ...action.payload].slice(0, MAX_ATTACHMENTS);
     },
     deleteAttachment: (state, action: PayloadAction<number>) => {
       state.attachments.splice(action.payload, 1);

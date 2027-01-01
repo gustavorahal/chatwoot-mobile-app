@@ -536,7 +536,8 @@ const BottomSheetContent = () => {
       isAnInstagramChannel(inbox));
 
   // Twilio decides by the file itself, so there a photo always arrives as an image.
-  const canSendAsDocument = isAWhatsAppChannel(inbox) && !isATwilioWhatsAppChannel(inbox);
+  const canSendAsDocument =
+    isAWhatsAppChannel(inbox) && !isATwilioWhatsAppChannel(inbox) && !isPrivate;
 
   const maxLength = () => {
     if (isPrivate) {

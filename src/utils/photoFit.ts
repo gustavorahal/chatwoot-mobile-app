@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat, type ImageManipulatorContext } from 'expo-image-manipulator';
 
 import { MAXIMUM_FILE_UPLOAD_SIZE } from '@/constants';
@@ -8,7 +9,9 @@ const WHATSAPP_PHOTO_LIMIT = 5_000_000;
 const UPLOAD_LIMIT = MAXIMUM_FILE_UPLOAD_SIZE * 1024 * 1024;
 
 const QUALITIES = [0.95, 0.85, 0.75];
-const SCALES = [1, 0.75, 0.5, 0.25];
+// Long side in pixels. The 50 and 200 MP photos of Samsung phones are exact multiples of the first
+// one, so they can be decoded straight at that size.
+const SIDES = [4080, 3060, 2040, 1020];
 
 type PhotoFile = Pick<AttachmentFile, 'fileSize' | 'isForWhatsApp'> & { type?: string };
 
@@ -26,34 +29,33 @@ export const needsFitting = (file: PhotoFile) =>
   ((file.fileSize ?? 0) > getLimit(file) ||
     (!!file.isForWhatsApp && !isAcceptedByWhatsApp(file.type)));
 
-// A 12 MP photo takes 48 MB of memory, too much to wait for the garbage collector.
-const renderAndRelease = async (context: ImageManipulatorContext) => {
+/** Loads the photo already reduced: a whole one of 200 MP would take 800 MB of memory. */
+const loadPhoto = async (uri: string, side: number) => {
+  const loaded = await Image.loadAsync({ uri }, { maxWidth: side, maxHeight: side });
+  let context: ImageManipulatorContext | undefined;
   try {
+    // Only the first frame of an animation can be saved as a JPEG, and it has to come from the file.
+    context = ImageManipulator.manipulate(loaded.isAnimated ? uri : loaded);
     return await context.renderAsync();
   } finally {
-    context.release();
+    context?.release();
+    loaded.release();
   }
 };
 
 const saveWithin = async (limit: number, source: string) => {
-  const original = await renderAndRelease(ImageManipulator.manipulate(source));
-  try {
-    for (const scale of SCALES) {
-      const width = Math.round(original.width * scale);
-      const image = await renderAndRelease(ImageManipulator.manipulate(original).resize({ width }));
-      try {
-        for (const compress of QUALITIES) {
-          const { uri } = await image.saveAsync({ format: SaveFormat.JPEG, compress });
-          const saved = new File(uri);
-          if (saved.size <= limit) return { uri, fileSize: saved.size };
-          saved.delete();
-        }
-      } finally {
-        image.release();
+  for (const side of SIDES) {
+    const image = await loadPhoto(source, side);
+    try {
+      for (const compress of QUALITIES) {
+        const { uri } = await image.saveAsync({ format: SaveFormat.JPEG, compress });
+        const saved = new File(uri);
+        if (saved.size <= limit) return { uri, fileSize: saved.size };
+        saved.delete();
       }
+    } finally {
+      image.release();
     }
-  } finally {
-    original.release();
   }
   throw new Error('The photo does not fit the size limit');
 };

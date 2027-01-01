@@ -1,5 +1,6 @@
 import { ImageManipulator } from 'expo-image-manipulator';
 import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import { fitPhoto, needsFitting } from '../photoFit';
 
@@ -8,6 +9,7 @@ jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },
 }));
 jest.mock('expo-file-system', () => ({ File: jest.fn() }));
+jest.mock('expo-image', () => ({ Image: { loadAsync: jest.fn() } }));
 
 const MB = 1_000_000;
 
@@ -43,11 +45,12 @@ describe('needsFitting', () => {
 });
 
 describe('fitPhoto', () => {
+  const ORIGINAL_WIDTH = 16320;
   const sizes: Record<string, number> = {};
   const deleted: string[] = [];
 
   /** Every saved file takes `bytesPerPixel` bytes at full quality, and less below it. */
-  const mockCamera = (bytesPerPixel: number) => {
+  const mockCamera = (bytesPerPixel: number, isAnimated = false) => {
     const image = (width: number) => ({
       width,
       release: jest.fn(),
@@ -57,21 +60,19 @@ describe('fitPhoto', () => {
         return { uri };
       },
     });
-    (ImageManipulator.manipulate as jest.Mock).mockImplementation(() => {
-      let width = 4000;
-      const context = {
-        resize: (size: { width: number }) => {
-          width = size.width;
-          return context;
-        },
-        renderAsync: async () => image(width),
-        release: jest.fn(),
-      };
-      return context;
-    });
+    (Image.loadAsync as jest.Mock).mockImplementation(async (_, { maxWidth }) => ({
+      width: Math.min(ORIGINAL_WIDTH, maxWidth),
+      isAnimated,
+      release: jest.fn(),
+    }));
+    (ImageManipulator.manipulate as jest.Mock).mockImplementation(source => ({
+      renderAsync: async () => image(source.width ?? ORIGINAL_WIDTH),
+      release: jest.fn(),
+    }));
   };
 
   beforeEach(() => {
+    jest.clearAllMocks();
     deleted.length = 0;
     (File as unknown as jest.Mock).mockImplementation((uri: string) => ({
       size: sizes[uri],
@@ -82,23 +83,38 @@ describe('fitPhoto', () => {
   it('sends a photo that already fits untouched', async () => {
     const file = photo();
     expect(await fitPhoto(file)).toBe(file);
-    expect(ImageManipulator.manipulate).not.toHaveBeenCalled();
+    expect(Image.loadAsync).not.toHaveBeenCalled();
   });
 
   it('lowers the quality before the dimensions, and keeps only the file it uses', async () => {
-    mockCamera(0.36);
+    mockCamera(0.34);
     const fitted = await fitPhoto(photo({ type: 'image/heic', fileName: 'IMG.1.heic' }));
     expect(fitted).toMatchObject({
-      uri: 'file:///4000-0.85.jpg',
+      uri: 'file:///4080-0.85.jpg',
       type: 'image/jpeg',
       fileName: 'IMG.1.jpg',
     });
-    expect(deleted).toEqual(['file:///4000-0.95.jpg']);
+    expect(deleted).toEqual(['file:///4080-0.95.jpg']);
   });
 
   it('reduces the dimensions when the quality alone is not enough', async () => {
     mockCamera(0.5);
-    expect((await fitPhoto(photo({ fileSize: 9 * MB }))).uri).toBe('file:///3000-0.95.jpg');
+    expect((await fitPhoto(photo({ fileSize: 9 * MB }))).uri).toBe('file:///3060-0.95.jpg');
+  });
+
+  it('never loads a huge photo whole', async () => {
+    mockCamera(0.5);
+    await fitPhoto(photo({ fileSize: 60 * MB }));
+    expect(ImageManipulator.manipulate).not.toHaveBeenCalledWith('file:///photo.jpg');
+    expect((Image.loadAsync as jest.Mock).mock.calls.map(([, { maxWidth }]) => maxWidth)).toEqual([
+      4080, 3060,
+    ]);
+  });
+
+  it('takes the first frame of an animation from the file', async () => {
+    mockCamera(0.001, true);
+    await fitPhoto(photo({ type: 'image/gif' }));
+    expect(ImageManipulator.manipulate).toHaveBeenCalledWith('file:///photo.jpg');
   });
 
   it('fails when nothing fits, so the message can be retried or deleted', async () => {

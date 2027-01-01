@@ -32,6 +32,7 @@ import type {
   UpdateCustomAttributesResponse,
 } from './conversationTypes';
 import { AxiosError } from 'axios';
+import { File } from 'expo-file-system';
 import { difference, max, min, range, uniqBy } from 'lodash';
 import { MESSAGE_STATUS } from '@/constants';
 import type { Message } from '@/types';
@@ -69,11 +70,24 @@ const createMessage = async (pendingMessage: PendingMessage) => {
   const { conversationId, file } = pendingMessage;
   if (file?.isVoiceMessage && file.type === 'audio/ogg') await rebuildOggFile(file.uri);
   const message = { ...pendingMessage, file: file && (await fitPhoto(file)) };
-  return ConversationService.sendMessage(
-    conversationId,
-    buildCreatePayload(message),
-    getSendMessageConfig(message),
-  );
+  try {
+    return await ConversationService.sendMessage(
+      conversationId,
+      buildCreatePayload(message),
+      getSendMessageConfig(message),
+    );
+  } finally {
+    // A retry starts again from the original, which stays.
+    if (message.file && message.file.uri !== file?.uri) deleteQuietly(message.file.uri);
+  }
+};
+
+const deleteQuietly = (uri: string) => {
+  try {
+    new File(uri).delete();
+  } catch {
+    // The system can clear the cache first.
+  }
 };
 
 /** The server can confirm a message over the socket while its own answer gets lost. */
@@ -83,6 +97,9 @@ const isConfirmed = (state: RootState, message: PendingMessage | Message) =>
 const isBeingSent = (state: RootState, { conversationId, id }: Message) =>
   state.conversations.entities[conversationId]?.messages.find(message => message.id === id)
     ?.status === MESSAGE_STATUS.PROGRESS;
+
+/** Android reports a file that it cannot open in the same way as a lost connection. */
+const isReadable = (file: PendingMessage['file']) => !file || new File(file.uri).exists;
 
 const hasTimedOut = (error: unknown) => (error as AxiosError).code === AxiosError.ECONNABORTED;
 
@@ -250,7 +267,10 @@ export const conversationActions = {
       }
     },
   ),
-  /** Sends one message at a time, so that the server keeps their order. */
+  /**
+   * Sends one message at a time, so that the server keeps their order. Without an answer from the
+   * server the others would fail too, so they are left ready to be retried.
+   */
   sendMessages:
     (payloads: SendMessagePayload[]): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
@@ -268,7 +288,25 @@ export const conversationActions = {
             payload: { ...message, createdAt, isQueued: true },
           }),
         );
-        await dispatch(conversationActions.sendMessage({ ...queue[index], createdAt }));
+        const result = await dispatch(
+          conversationActions.sendMessage({ ...queue[index], createdAt }),
+        );
+        const gotNoAnswer =
+          conversationActions.sendMessage.rejected.match(result) &&
+          result.error.name === 'AxiosError' &&
+          isReadable(queue[index].file);
+        if (gotNoAnswer) {
+          queue
+            .slice(index + 1)
+            .filter(message => !isConfirmed(getState(), message))
+            .forEach(message =>
+              dispatch({
+                type: 'conversation/addOrUpdateMessage',
+                payload: { ...message, createdAt, status: MESSAGE_STATUS.FAILED },
+              }),
+            );
+          return;
+        }
       }
     },
   /** Keeps a message in its conversation, ready to be sent with a retry. */

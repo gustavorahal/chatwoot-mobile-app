@@ -210,6 +210,7 @@
     "ALL_CONVERSATION_LOADED": "Todas as conversas foram carregadas",
     "ASSIGN": "Atribuir conversa",
     "FILE_SIZE_LIMIT": "O arquivo excede o limite de anexos de 20MB",
+    "ATTACHMENT_LIMIT": "É possível enviar até %{max} arquivos por vez. Alguns ficaram de fora.",
     "SHARE": "Compartilhar",
     "DETAILS": "Detalhes",
     "LABELS": "Etiquetas da conversa",
