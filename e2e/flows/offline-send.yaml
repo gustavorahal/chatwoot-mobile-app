@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: A message sent without a connection shows that it failed, and its retry does not ask
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: server/off } }
+# Android writes to a connection used in the last 10 seconds without checking that it still works.
+# The message may then have arrived, and the retry would ask.
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait/10000 } }
+- runFlow: { file: common/send-text.yaml, env: { TEXT: Sem rede } }
+- assertVisible: Não enviada
+- runScript: { file: ../scripts/control.js, env: { COMMAND: server/on } }
+- tapOn: Tentar de novo
+- runScript:
+    file: ../scripts/expect-sent.js
+    env: { EXPECTED: '[{ "text": "Sem rede", "isAccepted": true }]' }
+- assertNotVisible: Não enviada

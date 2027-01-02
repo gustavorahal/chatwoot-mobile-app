@@ -8,9 +8,9 @@ name: Login
     permissions: { all: allow }
 - tapOn: Change language
 - scrollUntilVisible:
-    element: Portuguese \(Brazil\)
+    element: Português \(Brasil\)
     speed: 80
-- tapOn: Portuguese \(Brazil\)
+- tapOn: Português \(Brasil\)
 - assertVisible: Acesse sua conta
 - runFlow: { file: common/login-screenshot.yaml, env: { SCALE: '1.0' } }
 - runFlow: { file: common/login-screenshot.yaml, env: { SCALE: '1.3' } }
@@ -19,7 +19,6 @@ name: Login
 - tapOn: app.chatwoot.com
 - eraseText: 16
 - inputText: localhost:3999
-- hideKeyboard
 - tapOn: Conectar
 - assertVisible: Você está conectado a localhost:3999.
 - tapOn: { id: login-email }

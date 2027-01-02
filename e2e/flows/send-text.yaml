@@ -1,12 +1,17 @@
 appId: ${APP_ID}
-name: A text message is sent once, even with a double tap
+name: A double tap sends a text message once and does not start a recording
 ---
 - runFlow: common/open-chat.yaml
 - tapOn: Mensagem
-- inputText: Mensagem de teste
+- inputText: Toque duplo curto
 - doubleTapOn: { id: send-message }
-- assertVisible: Mensagem de teste
+- assertVisible: Toque duplo curto
+# With more time between the taps, the microphone is already in the place of the send button.
+- inputText: Toque duplo longo
+- doubleTapOn: { id: send-message, delay: 250 }
+- assertVisible: Mensagem
+- assertVisible: Toque duplo longo
 - runScript:
     file: ../scripts/expect-sent.js
     env:
-      EXPECTED: '[{ "conversationId": 1, "text": "Mensagem de teste", "isPrivate": false, "files": [] }]'
+      EXPECTED: '[{ "conversationId": 1, "text": "Toque duplo curto", "isPrivate": false, "files": [] }, { "text": "Toque duplo longo" }]'

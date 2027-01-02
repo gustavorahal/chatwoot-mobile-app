@@ -3,8 +3,6 @@ name: A failed message survives a restart and is sent once on retry
 ---
 - runFlow: common/open-chat.yaml
 - runScript: { file: ../scripts/control.js, env: { COMMAND: mode/fail } }
-# A message that fails at once stays out of sight: see known-bugs/instant-failure-hidden.yaml.
-- runScript: { file: ../scripts/control.js, env: { COMMAND: send-delay/500 } }
 - runFlow: { file: common/send-text.yaml, env: { TEXT: Mensagem que falha } }
 - assertVisible: Não enviada
 - runFlow: common/reopen-chat.yaml

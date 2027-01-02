@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: What arrives while reading older messages does not move the list
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- swipe: { start: '50%,35%', end: '50%,60%' }
+- assertVisible: Ir para a mensagem mais recente
+- assertVisible: Mensagem antiga 9
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/10 } }
+- assertVisible: Mensagens novas.*
+- takeScreenshot: new-messages-button
+- assertVisible: Mensagem antiga 9
+- tapOn: Mensagens novas.*
+- assertVisible: Nova 10
+- assertNotVisible: .*mais recente

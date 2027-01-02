@@ -1,14 +1,13 @@
-# With a text, the list stops before the last photo.
 appId: ${APP_ID}
 name: The last of the photos sent with a text is visible
 ---
-- runFlow: ../common/open-chat.yaml
+- runFlow: common/open-chat.yaml
 - tapOn: Mensagem
 - inputText: Seguem as fotos
-- runFlow: ../common/pick-photos.yaml
+- runFlow: common/pick-photos.yaml
 - tapOn: { id: send-message }
 - runScript:
-    file: ../../scripts/expect-sent.js
+    file: ../scripts/expect-sent.js
     env: { EXPECTED: '[{}, {}, {}]' }
 # Only the last photo of the group shows the time.
 - assertVisible: { text: '\d\d:\d\d', below: { id: message-photo } }

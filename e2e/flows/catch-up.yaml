@@ -12,13 +12,13 @@ name: Everything missed while offline shows up, in order
 - assertNotVisible: Nova 1
 - runScript: { file: ../scripts/control.js, env: { COMMAND: network/on } }
 - extendedWaitUntil: { notVisible: Sem conexão.*, timeout: 30000 }
-- scrollUntilVisible: { element: Nova 1, direction: DOWN }
-- assertVisible: Vai falhar
-- assertVisible: Não enviada
-- evalScript: ${output.number = 1}
+- assertVisible: Nova 25
+- evalScript: ${output.number = 25}
 - repeat:
     times: 24
     commands:
-      - scrollUntilVisible: { element: 'Nova ${output.number + 1}', direction: DOWN }
-      - assertVisible: { text: 'Nova ${output.number + 1}', below: 'Nova ${output.number}' }
-      - evalScript: ${output.number += 1}
+      - scrollUntilVisible: { element: 'Nova ${output.number - 1}', direction: UP }
+      - assertVisible: { text: 'Nova ${output.number}', below: 'Nova ${output.number - 1}' }
+      - evalScript: ${output.number -= 1}
+- scrollUntilVisible: { element: Vai falhar, direction: UP }
+- assertVisible: Não enviada

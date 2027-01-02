@@ -30,30 +30,32 @@ Only one tool can read the screen of an Android device at a time. If Maestro say
 
 ## What it covers
 
-| Flow                            | Checks                                                                              |
-| ------------------------------- | ----------------------------------------------------------------------------------- |
-| `login`                         | Language, server address, email and password                                        |
-| `send-text`                     | A double tap on send sends one message                                              |
-| `sent-message-visible`          | The sent message shows at the bottom when the socket answers in 2 to 150 ms         |
-| `failed-send`                   | A failed message says so, survives a restart and is sent once on retry              |
-| `voice-message`                 | A double tap on send uploads one Ogg file, marked as a voice message                |
-| `killed-while-recording`        | The recording is still there after the app is killed, and can be sent               |
-| `leaving-a-recording`           | Going back during a recording asks before it discards it                            |
-| `voice-message-during-catch-up` | A recording sent while the app fetches what it missed arrives once                  |
-| `photos-in-order`               | Three photos arrive in the picked order, one per message, upright, JPEG, up to 5 MB |
-| `photos-connection-lost`        | After a lost connection the other photos fail, and each is sent once on retry       |
-| `photo-as-document`             | The file arrives byte for byte the same, as `application/octet-stream`              |
-| `received-photo`                | Saving and sharing from the menu and the viewer, without a permission prompt        |
-| `catch-up`                      | 25 messages and a failed status from while the phone was offline show up, in order  |
-| `failed-refresh`                | The list stays on screen when the server does not answer                            |
-| `reply-window-reopens`          | The 24-hour banner goes away when the app comes back to the front                   |
-| `reply-window-banner`           | The 24-hour banner shows only in the conversation outside the window                |
-| `opened-by-notification`        | A cold start through the link of a notification: messages, live updates and back    |
-| `screenshots`                   | Nothing by itself: the screenshots are for a person to look at                      |
-
-## Known bugs
-
-`flows/known-bugs` has flows that fail because of a bug in the app. They only run by name, for example `e2e/run.sh known-bugs/double-tap-starts-recording`. After the fix, move the flow to `flows`.
+| Flow                            | Checks                                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `login`                         | Language, server address, email and password                                                                |
+| `send-text`                     | A double tap on send, fast or slow, sends one message and starts no recording                               |
+| `sent-message-visible`          | The sent message shows at the bottom when the socket answers in 2 to 150 ms                                 |
+| `sent-photos-visible`           | The last of three photos sent with a text shows                                                             |
+| `received-message-visible`      | With the chat at the bottom, a received message and a whole photo show                                      |
+| `scrolled-up`                   | While reading older messages nothing moves, and the arrow button goes to the new ones                       |
+| `search-result`                 | A search result opens the chat at that message, and the arrow button goes to the newest                     |
+| `failed-send`                   | A failed message says so, survives a restart and is sent once on retry                                      |
+| `offline-send`                  | A message sent without a connection shows that it failed. Its retry does not ask                            |
+| `unconfirmed-send`              | A message that arrived but got no answer is not sent again without asking, also not by Android itself       |
+| `voice-message`                 | A double tap on send uploads one Ogg file, marked as a voice message                                        |
+| `killed-while-recording`        | The recording is still there after the app is killed, and can be sent                                       |
+| `leaving-a-recording`           | Going back during a recording asks before it discards it                                                    |
+| `voice-message-during-catch-up` | A recording sent while the app fetches what it missed arrives once                                          |
+| `photos-in-order`               | Three photos arrive in the picked order, one per message, upright, JPEG, up to 5 MB                         |
+| `photos-connection-lost`        | After a lost connection the other photos fail. Retries send each once, and only the cut off one asks first  |
+| `photo-as-document`             | The file arrives byte for byte the same, as `application/octet-stream`                                      |
+| `received-photo`                | Saving and sharing from the menu and the viewer, without a permission prompt                                |
+| `catch-up`                      | 25 messages and a failed status from while the phone was offline show up, in order, with the newest in view |
+| `failed-refresh`                | The list stays on screen when the server does not answer                                                    |
+| `reply-window-reopens`          | The 24-hour banner goes away when the app comes back to the front                                           |
+| `reply-window-banner`           | The 24-hour banner shows only in the conversation outside the window                                        |
+| `opened-by-notification`        | A cold start through the link of a notification: messages, live updates and back                            |
+| `screenshots`                   | Nothing by itself: the screenshots are for a person to look at                                              |
 
 ## What it cannot cover
 

@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+name: A search result opens the chat at that message
+---
+- runFlow: common/signed-in.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/60 } }
+- tapOn: Pesquisar
+- inputText: Nova 5
+- tapOn: '.*escreveu: Nova 5'
+- assertVisible: Ana Cliente
+- assertVisible: Nova 5
+- assertVisible: Nova 4
+- tapOn: .*mais recente
+- assertVisible: Nova 60

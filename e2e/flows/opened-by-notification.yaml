@@ -6,8 +6,7 @@ name: A notification opens a chat that works
 - assertVisible: Mensagem antiga 14
 - runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
 - runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/1 } }
-# It should show without scrolling: see known-bugs/received-message-hidden.
-- scrollUntilVisible: { element: Nova 1, direction: DOWN }
+- assertVisible: Nova 1
 - back
 - assertVisible: Ana Cliente
 - assertVisible: Bruno Cliente

@@ -372,6 +372,11 @@ const listMessages = (conversationId, query) => ({
   payload: pageOfMessages(conversationId, query),
 });
 
+const labels = [
+  { id: 1, title: 'orçamento', color: '#1F93FF', show_on_sidebar: true },
+  { id: 2, title: 'urgência', color: '#E5484D', show_on_sidebar: true },
+];
+
 const counts = { mine_count: 3, unassigned_count: 0, assigned_count: 3, all_count: 3 };
 
 const accountRoutes = [
@@ -385,6 +390,17 @@ const accountRoutes = [
   [/^conversations\/meta$/, () => ({ meta: counts })],
   [/^conversations\/(\d+)$/, ([, id]) => conversation(Number(id))],
   [/^conversations\/(\d+)\/messages$/, ([, id], { query }) => listMessages(Number(id), query)],
+  [/^labels$/, () => ({ payload: labels })],
+  [
+    /^search\/messages$/,
+    (_, { query }) => ({
+      payload: {
+        messages: Object.values(state.messages)
+          .flat()
+          .filter(({ content }) => content === query.get('q')),
+      },
+    }),
+  ],
   [/^inboxes$/, () => ({ payload: [inbox] })],
   [
     /^notifications$/,
@@ -582,6 +598,7 @@ const commands = {
   'open-reply-window': () => Object.assign(state, { canReplyToBruno: true }),
   'wait-for-socket': () => waitUntil(() => sockets.size > 0),
   'expect-saved-photos': count => waitUntil(() => listSavedPhotos().length === Number(count)),
+  wait: milliseconds => sleep(Number(milliseconds)),
   'wait-for-read': () => waitUntil(() => state.pendingReads > 0),
 };
 

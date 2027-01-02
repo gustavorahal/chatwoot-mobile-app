@@ -1,0 +1,10 @@
+appId: ${APP_ID}
+name: What arrives while the chat is at the bottom is visible
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/1 } }
+- assertVisible: Nova 1
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-photo } }
+# The time is below the photo, so the whole photo shows.
+- assertVisible: { text: '\d\d:\d\d', below: { id: message-photo } }

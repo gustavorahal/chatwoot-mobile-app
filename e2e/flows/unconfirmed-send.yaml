@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: A message whose answer got lost is only sent again after a question
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: drop-send/1 } }
+- runFlow: { file: common/send-text.yaml, env: { TEXT: Resposta perdida } }
+- tapOn: Tentar de novo
+- tapOn: Cancelar
+- runScript:
+    file: ../scripts/expect-sent.js
+    env: { EXPECTED: '[{}]' }
+- tapOn: Tentar de novo
+- tapOn: Enviar de novo
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      { EXPECTED: '[{ "isAccepted": false }, { "text": "Resposta perdida", "isAccepted": true }]' }
+- assertNotVisible: Não enviada

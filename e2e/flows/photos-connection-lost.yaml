@@ -11,14 +11,13 @@ name: Photos after a lost connection fail and are sent once on retry
       EXPECTED: >-
         [{ "text": "", "isAccepted": true, "files": [{ "type": "image/jpeg", "color": "blue", "isUpright": true, "fitsWhatsApp": true }] },
         { "text": "", "isAccepted": false, "files": [{ "type": "image/jpeg", "color": "red", "isUpright": true, "fitsWhatsApp": true }] }]
-# From the bottom up, so the last photo is retried first.
-- scrollUntilVisible: { element: { text: Não enviada, index: 0 }, direction: DOWN }
-- repeat:
-    times: 2
-    commands:
-      - scrollUntilVisible: { element: Tentar de novo, direction: UP }
-      - doubleTapOn: Tentar de novo
-      - waitForAnimationToEnd
+- assertVisible: Não enviada
+- doubleTapOn: Tentar de novo
+- waitForAnimationToEnd
+# Only the photo that was being sent may have arrived.
+- scrollUntilVisible: { element: Tentar de novo, direction: UP }
+- tapOn: Tentar de novo
+- tapOn: Enviar de novo
 - runScript:
     file: ../scripts/expect-sent.js
     env:
