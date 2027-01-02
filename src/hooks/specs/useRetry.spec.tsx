@@ -52,6 +52,16 @@ describe('useRetry', () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it('ignores a late failure of the previous source', () => {
+    open('https://server/a.jpg');
+    const retryPrevious = retry;
+    act(() => renderer.update(<Probe source="https://server/b.jpg" />));
+
+    expect(retryPrevious(load)).toBe(false);
+    jest.advanceTimersByTime(60_000);
+    expect(load).not.toHaveBeenCalled();
+  });
+
   it('stops on unmount', () => {
     open('https://server/a.jpg');
     failAndWait(0);

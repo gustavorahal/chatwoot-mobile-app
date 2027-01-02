@@ -5,13 +5,17 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000];
 /**
  * The server announces a message before its file reaches the storage, so the first requests for the
  * file can fail. The returned function loads it again after a wait that grows with every failure.
- * It returns false when it gives up. A new source starts over.
+ * It returns false when it gives up. A new source starts over, and the old one is not retried.
  */
 export const useRetry = (source: string) => {
-  const current = useRef<{ failures: number; timer?: ReturnType<typeof setTimeout> }>(undefined);
+  const current = useRef<{
+    source: string;
+    failures: number;
+    timer?: ReturnType<typeof setTimeout>;
+  }>(undefined);
 
   useEffect(() => {
-    const state: NonNullable<typeof current.current> = { failures: 0 };
+    const state: NonNullable<typeof current.current> = { source, failures: 0 };
     current.current = state;
     return () => {
       clearTimeout(state.timer);
@@ -22,7 +26,7 @@ export const useRetry = (source: string) => {
   return useCallback(
     (load: () => void) => {
       const state = current.current;
-      if (!state || !source.startsWith('http')) return false;
+      if (state?.source !== source || !source.startsWith('http')) return false;
       if (state.timer) return true;
       const delay = RETRY_DELAYS_MS[state.failures];
       if (delay === undefined) return false;

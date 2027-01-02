@@ -61,9 +61,13 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   };
 
   useEffect(() => {
-    if (!isOnServer) return;
+    if (!isOnServer) {
+      setFileDownload(false);
+      return;
+    }
     const { fs } = ReactNativeBlobUtil;
-    let isMounted = true;
+    // The list reuses this view for other files.
+    let isCurrent = true;
 
     const isCachedFileComplete = async () => {
       if (!(await fs.exists(localFilePath))) {
@@ -79,7 +83,9 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
 
     const asyncFileDownload = async () => {
       try {
-        if (await isCachedFileComplete()) {
+        const isComplete = await isCachedFileComplete();
+        if (!isCurrent) return;
+        if (isComplete) {
           setFileDownload(false);
           return;
         }
@@ -92,20 +98,21 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
         // An error page is also saved as the file.
         const { status } = response.info();
         if (status >= 400) throw new Error(`HTTP ${status}`);
-        setFileDownload(false);
+        if (isCurrent) setFileDownload(false);
       } catch (e) {
         await fs.unlink(localFilePath).catch(() => {});
-        if (!isMounted || retry(asyncFileDownload)) return;
+        if (!isCurrent || retry(asyncFileDownload)) return;
         setFileDownload(false);
         Alert.alert(i18n.t('CONVERSATION.FILE_LOAD_ERROR'), errorMessage(e));
       }
     };
     asyncFileDownload();
     return () => {
-      isMounted = false;
+      isCurrent = false;
     };
+    // Everything else follows from the source, except the size, which must not start a download.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fileSrc]);
   return (
     <React.Fragment>
       {fileDownload ? (

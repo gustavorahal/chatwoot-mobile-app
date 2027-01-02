@@ -36,12 +36,14 @@ const wait = (milliseconds: number) => act(() => jest.advanceTimersByTimeAsync(m
 
 describe('FileBubblePreview', () => {
   let renderer: TestRenderer.ReactTestRenderer;
-  const open = () =>
+  const open = (fileSrc = 'https://server/a.pdf') =>
     act(async () => {
-      renderer = TestRenderer.create(
-        <FileBubblePreview fileSrc="https://server/a.pdf" variant="user" />,
-      );
+      renderer = TestRenderer.create(<FileBubblePreview fileSrc={fileSrc} variant="user" />);
     });
+  const change = (fileSrc: string, fileSize?: number) =>
+    act(async () =>
+      renderer.update(<FileBubblePreview fileSrc={fileSrc} fileSize={fileSize} variant="user" />),
+    );
   const isSpinning = () =>
     renderer.root.findAll(node => String(node.type) === 'Spinner').length > 0;
 
@@ -72,6 +74,37 @@ describe('FileBubblePreview', () => {
     expect(mockFetch).toHaveBeenCalledTimes(6);
     expect(isSpinning()).toBe(false);
     expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  it('downloads a sent file once the server has it, and only once', async () => {
+    mockFetch.mockImplementation(() => answer(200));
+    await open('file:///a.pdf');
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    await change('https://server/a.pdf');
+    await change('https://server/a.pdf', 10);
+    expect(mockFetch.mock.calls).toEqual([['GET', 'https://server/a.pdf']]);
+  });
+
+  it('does not mix up two files in the same row', async () => {
+    let failFirst!: (error: Error) => void;
+    mockFetch
+      .mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)))
+      .mockReturnValueOnce(new Promise(() => {}));
+    await open();
+    await change('https://server/b.pdf');
+    await act(async () => failFirst(new Error('Connection lost')));
+    await wait(60_000);
+
+    expect(mockFetch.mock.calls.map(([, url]) => url)).toEqual([
+      'https://server/a.pdf',
+      'https://server/b.pdf',
+    ]);
+    expect(isSpinning()).toBe(true);
+    expect(Alert.alert).not.toHaveBeenCalled();
+
+    await change('file:///c.pdf');
+    expect(isSpinning()).toBe(false);
   });
 
   it('stops when the chat closes', async () => {
