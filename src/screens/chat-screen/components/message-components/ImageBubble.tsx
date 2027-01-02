@@ -1,5 +1,5 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, type NativeSyntheticEvent } from 'react-native';
 import { Image, type ImageStyle } from 'expo-image';
 import { Galeria } from '@nandorojo/galeria';
@@ -35,13 +35,18 @@ const Photo = ({ imageSrc, localSrc, contentFit, style, frameStyle = '', testID 
   const tailwind = useTailwind();
   const imageRef = useRef<Image>(null);
   const retry = useRetry(imageSrc);
+  const [shownSrc, setShownSrc] = useState<string>();
+
+  // The list reuses this view for other messages.
+  useEffect(() => () => setShownSrc(undefined), [imageSrc]);
 
   return (
     <View style={tailwind.style('bg-gray-100 overflow-hidden', frameStyle)}>
       {/* Not a placeholder of the image below: Android would decode that one in full size. */}
-      {localSrc ? (
+      {localSrc && shownSrc !== imageSrc ? (
         <Image
           source={{ uri: localSrc }}
+          recyclingKey={localSrc}
           contentFit={contentFit}
           style={tailwind.style('absolute inset-0')}
         />
@@ -53,7 +58,8 @@ const Photo = ({ imageSrc, localSrc, contentFit, style, frameStyle = '', testID 
             testID={testID}
             source={{ uri: imageSrc }}
             recyclingKey={imageSrc}
-            onError={() => retry(() => imageRef.current?.reloadAsync())}
+            onDisplay={() => setShownSrc(imageSrc)}
+            onError={() => retry(() => imageRef.current?.reloadAsync().catch(() => {}))}
             contentFit={contentFit}
             style={style}
           />

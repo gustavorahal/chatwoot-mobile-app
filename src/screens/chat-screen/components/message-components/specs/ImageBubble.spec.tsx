@@ -4,7 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 import { ImageBubbleContainer, ImageThumbnail } from '../ImageBubble';
 
-const mockReload = jest.fn();
+const mockReload = jest.fn(() => Promise.resolve());
 
 jest.mock('expo-image', () => {
   const { Component } = jest.requireActual<typeof import('react')>('react');
@@ -83,6 +83,20 @@ describe.each([
       LOCAL,
       'https://server/a.jpg',
     ]);
+  });
+
+  it('removes the photo of this phone once the one of the server shows', () => {
+    const first = <Photo imageSrc="https://server/a.jpg" localSrc={LOCAL} />;
+    const next = <Photo imageSrc="https://server/b.jpg" localSrc="file:///next.jpg" />;
+    open(first);
+    act(() => findImage('https://server/a.jpg').props.onDisplay());
+    expect(findImage(LOCAL)).toBeUndefined();
+
+    // Another message in the same row, and then the first one again.
+    act(() => renderer.update(next));
+    expect(findImage('file:///next.jpg')).toBeDefined();
+    act(() => renderer.update(first));
+    expect(findImage(LOCAL)).toBeDefined();
   });
 });
 
