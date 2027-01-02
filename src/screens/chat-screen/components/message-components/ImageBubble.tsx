@@ -1,11 +1,12 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React from 'react';
-import type { NativeSyntheticEvent } from 'react-native';
-import { Image } from 'expo-image';
+import React, { useRef } from 'react';
+import { View, type NativeSyntheticEvent } from 'react-native';
+import { Image, type ImageStyle } from 'expo-image';
 import { Galeria } from '@nandorojo/galeria';
 import i18n from '@/i18n';
 import { saveToGallery, shareFile } from '@/utils/receivedMedia';
 import { useImageDimensions } from '@/hooks/useImageDimensions';
+import { useRetry } from '@/hooks/useRetry';
 import type { ImageCellProps, ImageContainerProps } from '@/hooks/useImageDimensions';
 
 /** Buttons over the full-screen photo. A photo that is still being sent is already on the phone. */
@@ -23,40 +24,71 @@ const getViewerActions = (imageSrc: string) => {
   };
 };
 
-export const ImageBubbleContainer = (props: ImageContainerProps) => {
+type PhotoProps = ImageCellProps & {
+  contentFit: 'contain' | 'cover';
+  style: ImageStyle;
+  frameStyle?: string;
+  testID?: string;
+};
+
+const Photo = ({ imageSrc, localSrc, contentFit, style, frameStyle = '', testID }: PhotoProps) => {
   const tailwind = useTailwind();
-  const { imageSrc, maxWidth = 300, maxHeight = 360 } = props;
-  const imageStyle = useImageDimensions(imageSrc, maxWidth, maxHeight);
+  const imageRef = useRef<Image>(null);
+  const retry = useRetry(imageSrc);
 
   return (
-    <Galeria urls={[imageSrc]}>
-      <Galeria.Image {...getViewerActions(imageSrc)}>
+    <View style={tailwind.style('bg-gray-100 overflow-hidden', frameStyle)}>
+      {/* Not a placeholder of the image below: Android would decode that one in full size. */}
+      {localSrc ? (
         <Image
-          testID="message-photo"
-          source={{ uri: imageSrc }}
-          contentFit="contain"
-          style={[tailwind.style('bg-gray-100 overflow-hidden'), imageStyle]}
+          source={{ uri: localSrc }}
+          contentFit={contentFit}
+          style={tailwind.style('absolute inset-0')}
         />
-      </Galeria.Image>
-    </Galeria>
+      ) : null}
+      <Galeria urls={[imageSrc]}>
+        <Galeria.Image {...getViewerActions(imageSrc)}>
+          <Image
+            ref={imageRef}
+            testID={testID}
+            source={{ uri: imageSrc }}
+            recyclingKey={imageSrc}
+            onError={() => retry(() => imageRef.current?.reloadAsync())}
+            contentFit={contentFit}
+            style={style}
+          />
+        </Galeria.Image>
+      </Galeria>
+    </View>
+  );
+};
+
+export const ImageBubbleContainer = (props: ImageContainerProps) => {
+  const { imageSrc, localSrc, maxWidth = 300, maxHeight = 360 } = props;
+  const imageStyle = useImageDimensions(imageSrc, maxWidth, maxHeight, localSrc);
+
+  return (
+    <Photo
+      testID="message-photo"
+      imageSrc={imageSrc}
+      localSrc={localSrc}
+      contentFit="contain"
+      style={imageStyle}
+    />
   );
 };
 
 // Fixed-size media thumbnail.
 export const ImageThumbnail = (props: ImageCellProps) => {
   const tailwind = useTailwind();
-  const { imageSrc } = props;
 
   return (
-    <Galeria urls={[imageSrc]}>
-      <Galeria.Image {...getViewerActions(imageSrc)}>
-        <Image
-          source={{ uri: imageSrc }}
-          contentFit="cover"
-          style={tailwind.style('h-[72px] w-[72px] rounded-xl bg-gray-100 overflow-hidden')}
-        />
-      </Galeria.Image>
-    </Galeria>
+    <Photo
+      {...props}
+      contentFit="cover"
+      style={tailwind.style('h-[72px] w-[72px]')}
+      frameStyle="rounded-xl"
+    />
   );
 };
 

@@ -34,7 +34,7 @@ const isInstagramStoryExpired = (messageTimestamp: number) => {
 export const MessageAttachments = (props: MessageAttachmentsProps) => {
   const tailwind = useTailwind();
   const { item, variant, orientation = ORIENTATION.LEFT, mediaSize = 'default' } = props;
-  const { attachments, private: isPrivate, contentAttributes, createdAt } = item;
+  const { attachments, private: isPrivate, contentAttributes, createdAt, localPhotoSrc } = item;
 
   if (!attachments || attachments.length === 0) {
     return null;
@@ -78,9 +78,13 @@ export const MessageAttachments = (props: MessageAttachmentsProps) => {
       return (
         <Animated.View key={key} style={tailwind.style(mediaItemStyle)}>
           {isThumbnail ? (
-            <ImageThumbnail imageSrc={attachment.dataUrl} />
+            <ImageThumbnail imageSrc={attachment.dataUrl} localSrc={localPhotoSrc} />
           ) : (
-            <ImageBubbleContainer imageSrc={attachment.dataUrl} maxWidth={imageWidth} />
+            <ImageBubbleContainer
+              imageSrc={attachment.dataUrl}
+              localSrc={localPhotoSrc}
+              maxWidth={imageWidth}
+            />
           )}
         </Animated.View>
       );

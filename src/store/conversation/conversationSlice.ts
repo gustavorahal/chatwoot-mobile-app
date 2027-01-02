@@ -71,6 +71,15 @@ const isOutdatedResponse = (existing: Conversation | undefined, incoming: Conver
   isOutdatedConversationUpdate(existing, incoming) ||
   (!!existing && incoming.lastActivityAt < existing.lastActivityAt);
 
+/** The server announces a sent photo before its own copy can be loaded. */
+const keepLocalPhoto = (held: Message | PendingMessage, message: Message | PendingMessage) => {
+  if (isUnsentMessage(message)) return message as Message;
+  const file = 'file' in held ? held.file : undefined;
+  const sentPhoto = file?.type?.startsWith('image/') ? file.uri : undefined;
+  const localPhotoSrc = sentPhoto ?? (held as Message).localPhotoSrc;
+  return (localPhotoSrc ? { ...message, localPhotoSrc } : message) as Message;
+};
+
 const isBeingSent = ({ status }: Message) => status === MESSAGE_STATUS.PROGRESS;
 
 /** Takes the server's version of the loaded messages and adds the missing ones in order. */
@@ -205,7 +214,10 @@ const conversationSlice = createSlice({
       // Check message is already present in the conversation
       const pendingMessageIndex = findPendingMessageIndex(conversation, message);
       if (pendingMessageIndex !== -1) {
-        conversation.messages[pendingMessageIndex] = message as Message;
+        conversation.messages[pendingMessageIndex] = keepLocalPhoto(
+          conversation.messages[pendingMessageIndex],
+          message,
+        );
         // A refresh can bring a message before its sending is confirmed, which leaves two copies.
         conversation.messages = conversation.messages.filter(
           ({ id }, index) =>

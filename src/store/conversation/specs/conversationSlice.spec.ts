@@ -532,3 +532,38 @@ describe('fetchPreviousMessages back to the newest messages', () => {
     ).toBe(false);
   });
 });
+
+describe('the photo of a sent message', () => {
+  const pending = {
+    id: 'local',
+    echoId: 'local',
+    conversationId: conversation.id,
+    file: { uri: 'file:///photo.jpg', type: 'image/jpeg' },
+  };
+  const sent = { id: 9, conversationId: conversation.id, createdAt: 900 };
+  const send = (file = pending.file) => [
+    addConversation({ ...conversation, messages: [] }),
+    addOrUpdateMessage({ ...pending, file }),
+    addOrUpdateMessage({ ...sent, echoId: 'local' }),
+  ];
+  const getPhoto = (actions: UnknownAction[]) =>
+    actions.reduce<State | undefined>(conversationReducer, undefined)?.entities[conversation.id]
+      .messages[0].localPhotoSrc;
+
+  it('stays known while the server updates the message', () => {
+    expect(getPhoto(send())).toBe('file:///photo.jpg');
+    expect(getPhoto([...send(), addOrUpdateMessage(sent)])).toBe('file:///photo.jpg');
+  });
+
+  it('is forgotten when the chat is refreshed', () => {
+    const arg = { conversationId: conversation.id };
+    const response = { ...arg, messages: [sent], meta: {} } as never;
+    const refresh = conversationActions.fetchPreviousMessages.fulfilled(response, 'refresh', arg);
+
+    expect(getPhoto([...send(), refresh])).toBeUndefined();
+  });
+
+  it('is only kept for photos', () => {
+    expect(getPhoto(send({ uri: 'file:///a.ogg', type: 'audio/ogg' }))).toBeUndefined();
+  });
+});

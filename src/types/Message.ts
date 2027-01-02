@@ -118,6 +118,8 @@ export interface Message {
   // Only on messages written in this app
   accountId?: number;
   mayHaveBeenSent?: boolean;
+  // The photo on this phone, shown until the one of the server loads. The next refresh drops it.
+  localPhotoSrc?: string;
   attachments: ImageMetadata[];
   content: string;
   contentAttributes?: MessageContentAttributes | null;
