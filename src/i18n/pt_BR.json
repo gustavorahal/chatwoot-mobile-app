@@ -370,6 +370,8 @@
     "FAILED_TO_SEND": "Não enviada",
     "RETRY_MESSAGE": "Tentar de novo",
     "RETRY_MESSAGE_ERROR": "Não foi possível reenviar a mensagem",
+    "GO_TO_NEWEST": "Ir para a mensagem mais recente",
+    "GO_TO_NEW_MESSAGES": "Mensagens novas. Ir para a mais recente",
     "RETRY_UNCONFIRMED": {
       "TITLE": "Enviar de novo?",
       "MESSAGE": "Esta mensagem pode já ter sido entregue: o app perdeu o contato durante o envio. Confira a conversa antes de enviar de novo.",

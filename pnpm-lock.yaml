@@ -29,6 +29,9 @@ patchedDependencies:
   '@react-native-menu/menu@1.2.3':
     hash: 32cb895fbfa1e8d7913d50afc7204f9474ec12701e558533b3e412ee810285f0
     path: patches/@react-native-menu__menu@1.2.3.patch
+  '@shopify/flash-list@2.3.2':
+    hash: 05aaa636176a0db73ee89ae4ab5c2c5c4aeebb1c01a33e0fe3d3a3b62868df89
+    path: patches/@shopify__flash-list@2.3.2.patch
   expo-modules-jsi@57.0.3:
     hash: 7270ba96affa35a18b73001168ab2c469241240f6a67e8404b2673781e96e192
     path: patches/expo-modules-jsi@57.0.3.patch
@@ -126,7 +129,7 @@ importers:
         version: 7.11.0(expo@57.0.7)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       '@shopify/flash-list':
         specifier: ^2.3.2
-        version: 2.3.2(@babel/runtime@7.27.1)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
+        version: 2.3.2(patch_hash=05aaa636176a0db73ee89ae4ab5c2c5c4aeebb1c01a33e0fe3d3a3b62868df89)(@babel/runtime@7.27.1)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       '@types/lodash':
         specifier: ^4.17.9
         version: 4.17.16
@@ -10411,7 +10414,7 @@ snapshots:
     dependencies:
       '@sentry/types': 7.77.0
 
-  '@shopify/flash-list@2.3.2(@babel/runtime@7.27.1)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)':
+  '@shopify/flash-list@2.3.2(patch_hash=05aaa636176a0db73ee89ae4ab5c2c5c4aeebb1c01a33e0fe3d3a3b62868df89)(@babel/runtime@7.27.1)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)':
     dependencies:
       '@babel/runtime': 7.27.1
       react: 19.2.3

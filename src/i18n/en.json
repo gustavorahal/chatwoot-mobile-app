@@ -370,6 +370,8 @@
     "FAILED_TO_SEND": "Failed to send",
     "RETRY_MESSAGE": "Retry",
     "RETRY_MESSAGE_ERROR": "Failed to retry message",
+    "GO_TO_NEWEST": "Go to the latest message",
+    "GO_TO_NEW_MESSAGES": "New messages. Go to the latest one",
     "RETRY_UNCONFIRMED": {
       "TITLE": "Send again?",
       "MESSAGE": "This message may already have been delivered: the app lost contact while sending it. Check the conversation before you send it again.",

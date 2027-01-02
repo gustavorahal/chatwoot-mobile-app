@@ -1,0 +1,15 @@
+diff --git a/dist/recyclerview/hooks/useRecyclerViewController.js b/dist/recyclerview/hooks/useRecyclerViewController.js
+index 08724d1f33824ef563948cff17904d7f497739d4..042675b9bfa37c8baebbd19871fbe20cd75e4133 100644
+--- a/dist/recyclerview/hooks/useRecyclerViewController.js
++++ b/dist/recyclerview/hooks/useRecyclerViewController.js
+@@ -153,6 +153,10 @@ export function useRecyclerViewController(recyclerViewManager, ref, scrollViewRe
+             }
+             computeFirstVisibleIndexForOffsetCorrection();
+         }
++        else {
++            // Otherwise the list jumps by what was added while maintainVisibleContentPosition was disabled.
++            firstVisibleItemKey.current = undefined;
++        }
+         lastDataLengthRef.current = recyclerViewManager.getDataLength();
+     }, [
+         recyclerViewManager,

@@ -153,7 +153,6 @@ const BottomSheetContent = () => {
   const dispatch = useAppDispatch();
   const { bottom } = useSafeAreaInsets();
   const { progress: keyboardProgress } = useReanimatedKeyboardAnimation();
-  const { messageListRef } = useRefsContext();
 
   // Selectors
   const userId = useAppSelector(selectUserId);
@@ -520,7 +519,6 @@ const BottomSheetContent = () => {
     dispatch(resetSentMessage(conversationId));
     dispatch(clearEmailRecipients());
     if (isComposer) closeComposer();
-    messageListRef?.current?.scrollToOffset({ offset: 0, animated: true });
   };
 
   const shouldShowFileUpload =

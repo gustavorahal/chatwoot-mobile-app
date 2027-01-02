@@ -326,6 +326,10 @@ export const MessagesListContainer = () => {
           setFlashListReady={setFlashListReady}
           onEndReached={onEndReached}
           onStartReached={onStartReached}
+          hasNewest={isAllNewerMessagesFetched}
+          onLoadNewest={() =>
+            dispatch(conversationActions.fetchPreviousMessages({ conversationId }))
+          }
           isEmailInbox={isEmailInbox}
           currentUserId={userId as number}
           isSearchNavigation={messageId !== undefined}

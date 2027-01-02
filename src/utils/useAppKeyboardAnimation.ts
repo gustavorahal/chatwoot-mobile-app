@@ -13,13 +13,17 @@ const ANIMATION_CONFIGS = ANIMATION_CONFIGS_IOS;
 export const useAppKeyboardAnimation = () => {
   const progress = useSharedValue(0);
   const height = useSharedValue(0);
-  useKeyboardHandler({
-    onStart: e => {
-      'worklet';
-      progress.value = withSpring(e.progress, ANIMATION_CONFIGS);
-      height.value = withSpring(e.height, ANIMATION_CONFIGS);
+  useKeyboardHandler(
+    {
+      onStart: e => {
+        'worklet';
+        progress.value = withSpring(e.progress, ANIMATION_CONFIGS);
+        height.value = withSpring(e.height, ANIMATION_CONFIGS);
+      },
     },
-  });
+    // Registering again on every render can miss the keyboard, which then covers the list.
+    [],
+  );
 
   return { height, progress };
 };

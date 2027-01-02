@@ -200,7 +200,8 @@
       "expo-modules-jsi@57.0.3": "patches/expo-modules-jsi@57.0.3.patch",
       "react-native-reanimated@4.5.5": "patches/react-native-reanimated@4.5.5.patch",
       "react-native-ios-context-menu@3.2.1": "patches/react-native-ios-context-menu@3.2.1.patch",
-      "@nandorojo/galeria@3.0.3": "patches/@nandorojo__galeria@3.0.3.patch"
+      "@nandorojo/galeria@3.0.3": "patches/@nandorojo__galeria@3.0.3.patch",
+      "@shopify/flash-list@2.3.2": "patches/@shopify__flash-list@2.3.2.patch"
     },
     "overrides": {
       "@expo/dom-webview": "57.0.1",

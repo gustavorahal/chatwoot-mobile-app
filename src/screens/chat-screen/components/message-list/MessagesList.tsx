@@ -1,5 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 
 import Animated, {
   interpolate,
@@ -16,6 +17,9 @@ import { Message } from '@/types';
 import { MessageComponent } from '../message-item/Message';
 import { useRefsContext } from '@/context';
 import { MESSAGE_TYPES } from '@/constants';
+import { isUnsentMessage } from '@/utils/messageUtils';
+import { scheduleOnRN } from 'react-native-worklets';
+import { ScrollToNewestButton } from './ScrollToNewestButton';
 
 export type FlashListRenderProps = {
   item: { date: string } | Message;
@@ -23,6 +27,9 @@ export type FlashListRenderProps = {
 };
 
 const AnimatedFlashlist = Animated.createAnimatedComponent(FlashList<Message | { date: string }>);
+
+// The list is inverted, so at offset 0 the newest message shows without any scrolling.
+const SHOW_NEWEST = { disabled: true };
 
 type DateSectionProps = { item: { date: string } };
 
@@ -48,6 +55,9 @@ type MessagesListPresentationProps = {
   setFlashListReady: (ready: boolean) => void;
   onEndReached: () => void;
   onStartReached: () => void;
+  /** False while a search shows older messages. */
+  hasNewest?: boolean;
+  onLoadNewest?: () => void;
   isEmailInbox: boolean;
   currentUserId: number;
   isSearchNavigation?: boolean;
@@ -60,6 +70,8 @@ export const MessagesList = ({
   setFlashListReady,
   onEndReached,
   onStartReached,
+  hasNewest = true,
+  onLoadNewest,
   isEmailInbox,
   currentUserId,
   isSearchNavigation = false,
@@ -69,37 +81,60 @@ export const MessagesList = ({
   const { progress, height } = useAppKeyboardAnimation();
   const { messageListRef } = useRefsContext();
   const slaPill = useSlaPillVisibility();
-  const isPillShown = useSharedValue(1);
+  const [isAtNewest, setIsAtNewest] = useState(true);
+  const [hasUnseen, setHasUnseen] = useState(false);
+  const isScrolledToNewest = useSharedValue(true);
+  const isGoingToNewest = useSharedValue(false);
   const onScroll = useAnimatedScrollHandler({
     onScroll: event => {
-      if (!slaPill) return;
-      const shouldShow = event.contentOffset.y < 8 ? 1 : 0;
-      if (shouldShow === isPillShown.value) return;
-      isPillShown.value = shouldShow;
-      slaPill.value = withTiming(shouldShow, { duration: 180 });
+      const isNow = event.contentOffset.y < 8;
+      if (isNow) isGoingToNewest.value = false;
+      if (isGoingToNewest.value || isNow === isScrolledToNewest.value) return;
+      isScrolledToNewest.value = isNow;
+      scheduleOnRN(setIsAtNewest, isNow);
+      if (slaPill) slaPill.value = withTiming(isNow ? 1 : 0, { duration: 180 });
     },
   });
   const typedMessageListRef = messageListRef as React.RefObject<
     FlashListRef<Message | { date: string }>
   >;
 
-  // FlashList keeps position; scroll to sent.
+  // A page that completes a search arrives together with hasNewest and must not move the list.
+  const hadNewest = useRef(hasNewest);
+  const showsNewest = isAtNewest && hasNewest && hadNewest.current;
+
+  const goToNewest = () => {
+    if (!hasNewest) onLoadNewest?.();
+    if (!isAtNewest) isGoingToNewest.value = true;
+    setIsAtNewest(true);
+    // After FlashList has adjusted the position to a new message.
+    requestAnimationFrame(() => {
+      typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+  };
+
   const newest = messages[0];
   const newestId = newest && !('date' in newest) ? newest.id : null;
   const lastNewestId = useRef(newestId);
   useEffect(() => {
-    if (newestId === lastNewestId.current) return;
     const isFirstLoad = lastNewestId.current === null;
+    if (newestId === lastNewestId.current) return;
     lastNewestId.current = newestId;
     if (isFirstLoad || !newest || 'date' in newest) return;
     const senderId = newest.sender?.id ?? newest.senderId;
-    if (newest.messageType !== MESSAGE_TYPES.OUTGOING || senderId !== currentUserId) return;
-    // Not cancelled on a re-render: the server confirms the same message again within milliseconds,
-    // and the list would stay short of it.
-    requestAnimationFrame(() => {
-      typedMessageListRef.current?.scrollToOffset({ offset: 0, animated: true });
-    });
-  }, [newestId, newest, currentUserId, typedMessageListRef]);
+    const isOwn = newest.messageType === MESSAGE_TYPES.OUTGOING && senderId === currentUserId;
+    if (isUnsentMessage(newest)) goToNewest();
+    else if (!isOwn && !isAtNewest && hadNewest.current) setHasUnseen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestId]);
+
+  useEffect(() => {
+    hadNewest.current = hasNewest;
+  }, [hasNewest]);
+
+  useEffect(() => {
+    if (showsNewest) setHasUnseen(false);
+  }, [showsNewest]);
 
   const handleRender = ({ item, index }: { item: Message | { date: string }; index: number }) => {
     if ('date' in item) {
@@ -139,6 +174,8 @@ export const MessagesList = ({
           }
         }}
         onScrollBeginDrag={() => {
+          isGoingToNewest.value = false;
+          setIsAtNewest(isScrolledToNewest.value);
           // Normal chat becomes ready on the first user drag, which gates pagination.
           if (!isSearchNavigation && !isFlashListReady) {
             setFlashListReady(true);
@@ -148,6 +185,7 @@ export const MessagesList = ({
         // Data is newest-first, so inverted renders index 0 at the visual bottom.
         // Older history loads via onEndReached, newer via onStartReached.
         inverted
+        maintainVisibleContentPosition={showsNewest ? SHOW_NEWEST : undefined}
         onScroll={onScroll}
         scrollEventThrottle={16}
         getItemType={item => ('date' in item ? 'date' : 'message')}
@@ -168,6 +206,11 @@ export const MessagesList = ({
           return item.id.toString();
         }}
       />
+      {isAtNewest && hasNewest ? null : (
+        <View style={tailwind.style('absolute right-3 bottom-3')}>
+          <ScrollToNewestButton hasUnseen={hasUnseen} onPress={goToNewest} />
+        </View>
+      )}
     </Animated.View>
   );
 };
