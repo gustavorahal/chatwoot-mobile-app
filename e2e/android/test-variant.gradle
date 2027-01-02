@@ -1,0 +1,13 @@
+// Passed to Gradle only by e2e/build.sh. The generated android folder stays as the real build needs it.
+def e2e = buildscript.sourceFile.parentFile.parentFile
+
+allprojects {
+  if (path == ':app') {
+    plugins.withId('com.android.application') {
+      android.sourceSets.release {
+        manifest.srcFile "$e2e/android/AndroidManifest.xml"
+        res.srcDirs "$e2e/android/res", "$e2e/.cache/res"
+      }
+    }
+  }
+}

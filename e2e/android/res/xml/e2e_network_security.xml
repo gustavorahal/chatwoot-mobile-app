@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The fake server is the only server that the test build trusts, so it cannot reach a real one. -->
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="@raw/e2e_server" />
+    </trust-anchors>
+  </base-config>
+</network-security-config>

@@ -46,4 +46,5 @@ GoogleService-Info.plist
 
 !modules/chatwoot-calls/ios/
 !modules/chatwoot-calls/android/
+!e2e/android/
 modules/chatwoot-calls/android/build/

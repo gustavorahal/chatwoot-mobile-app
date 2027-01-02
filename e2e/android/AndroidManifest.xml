@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Debuggable lets the tests save and restore the data of the app. -->
+  <application
+    android:debuggable="true"
+    android:networkSecurityConfig="@xml/e2e_network_security" />
+</manifest>
