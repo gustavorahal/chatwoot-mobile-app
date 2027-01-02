@@ -9,6 +9,7 @@ import { FileIcon } from '@/svg-icons';
 import { Icon } from '@/components-next/common';
 import { Spinner } from '@/components-next/spinner';
 import { MESSAGE_VARIANTS } from '@/constants';
+import { useRetry } from '@/hooks/useRetry';
 import { errorMessage } from '@/utils/errorUtils';
 import { getDisplayFileName } from '@/utils/fileUtils';
 import i18n from '@/i18n';
@@ -40,6 +41,7 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   const dirs = ReactNativeBlobUtil.fs.dirs;
 
   const [fileDownload, setFileDownload] = useState(false);
+  const retry = useRetry(fileSrc);
   const fileName = fileSrc.split('/')[fileSrc.split('/').length - 1];
   const uniqueFileName = generateUniqueFileName(fileSrc, fileName);
   // A file that is still being sent is already on the phone.
@@ -61,6 +63,7 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
   useEffect(() => {
     if (!isOnServer) return;
     const { fs } = ReactNativeBlobUtil;
+    let isMounted = true;
 
     const isCachedFileComplete = async () => {
       if (!(await fs.exists(localFilePath))) {
@@ -81,19 +84,26 @@ export const FileBubblePreview = (props: FilePreviewProps) => {
           return;
         }
         setFileDownload(true);
-        await ReactNativeBlobUtil.config({
+        const response = await ReactNativeBlobUtil.config({
           overwrite: true,
           path: localFilePath,
           fileCache: true,
         }).fetch('GET', fileSrc);
+        // An error page is also saved as the file.
+        const { status } = response.info();
+        if (status >= 400) throw new Error(`HTTP ${status}`);
+        setFileDownload(false);
       } catch (e) {
         await fs.unlink(localFilePath).catch(() => {});
-        Alert.alert(i18n.t('CONVERSATION.FILE_LOAD_ERROR'), errorMessage(e));
-      } finally {
+        if (!isMounted || retry(asyncFileDownload)) return;
         setFileDownload(false);
+        Alert.alert(i18n.t('CONVERSATION.FILE_LOAD_ERROR'), errorMessage(e));
       }
     };
     asyncFileDownload();
+    return () => {
+      isMounted = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

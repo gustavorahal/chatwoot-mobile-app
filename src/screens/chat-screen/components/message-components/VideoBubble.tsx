@@ -2,9 +2,10 @@ import { useTailwind } from '@/theme/useTailwind';
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable } from 'react-native';
 import Animated, { Easing, FadeIn, FadeOut } from 'react-native-reanimated';
-import { useVideoPlayer, VideoView, type VideoPlayerStatus } from 'expo-video';
+import { useVideoPlayer, VideoView, type VideoPlayer, type VideoPlayerStatus } from 'expo-video';
 import { Image } from 'expo-image';
 import { Spinner } from '@/components-next/spinner';
+import { useRetry } from '@/hooks/useRetry';
 
 type VideoBubbleProps = {
   videoSrc: string;
@@ -14,29 +15,45 @@ type VideoPlayerProps = Pick<VideoBubbleProps, 'videoSrc'> & {
   playerEnabled?: boolean;
 };
 
+/** The status of the player, which loads the video again when it fails. */
+const useVideoStatus = (player: VideoPlayer, videoSrc: string) => {
+  const [status, setStatus] = useState<VideoPlayerStatus>('loading');
+  const retry = useRetry(videoSrc);
+
+  useEffect(() => {
+    const onStatus = (nextStatus: VideoPlayerStatus) => {
+      setStatus(nextStatus);
+      if (nextStatus !== 'error') return;
+      // If that fails too, the player says so here again.
+      retry(() => player.replaceAsync({ uri: videoSrc }).catch(() => {}));
+    };
+    const subscription = player.addListener('statusChange', event => onStatus(event.status));
+    // Sync the current status in case the player became ready before this subscription.
+    onStatus(player.status);
+    return () => subscription.remove();
+  }, [player, videoSrc, retry]);
+
+  return status;
+};
+
 export const VideoBubblePlayer = (props: VideoPlayerProps) => {
   const tailwind = useTailwind();
   const { videoSrc, playerEnabled = true } = props;
   const videoRef = useRef<VideoView>(null);
   const [playVideo, setPlayVideo] = useState(false);
-  const [status, setStatus] = useState<VideoPlayerStatus>('loading');
 
   const player = useVideoPlayer({ uri: videoSrc }, instance => {
     instance.loop = false;
   });
 
+  const status = useVideoStatus(player, videoSrc);
+
   useEffect(() => {
-    const statusSub = player.addListener('statusChange', ({ status: nextStatus }) => {
-      setStatus(nextStatus);
-    });
     const endSub = player.addListener('playToEnd', () => {
       player.currentTime = 0;
       setPlayVideo(false);
     });
-    // Sync the current status in case the player became ready before this subscription.
-    setStatus(player.status);
     return () => {
-      statusSub.remove();
       endSub.remove();
     };
   }, [player]);
@@ -93,7 +110,6 @@ export const VideoThumbnail = (props: VideoBubbleProps) => {
   const tailwind = useTailwind();
   const { videoSrc } = props;
   const videoRef = useRef<VideoView>(null);
-  const [status, setStatus] = useState<VideoPlayerStatus>('loading');
   // iOS fullscreen needs controls to close
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -101,15 +117,7 @@ export const VideoThumbnail = (props: VideoBubbleProps) => {
     instance.loop = false;
   });
 
-  useEffect(() => {
-    const statusSub = player.addListener('statusChange', ({ status: nextStatus }) => {
-      setStatus(nextStatus);
-    });
-    setStatus(player.status);
-    return () => {
-      statusSub.remove();
-    };
-  }, [player]);
+  const status = useVideoStatus(player, videoSrc);
 
   const handlePlayPress = async () => {
     player.play();
