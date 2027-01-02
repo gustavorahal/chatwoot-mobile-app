@@ -416,9 +416,7 @@ const SettingsScreen = () => {
               {name}
             </Animated.Text>
             <Animated.Text
-              style={tailwind.style(
-                'text-[15px] font-inter-420-20 leading-[17.25px] text-gray-900',
-              )}>
+              style={tailwind.style('text-[15px] font-inter-420-20 leading-[20px] text-gray-900')}>
               {email}
             </Animated.Text>
           </Animated.View>

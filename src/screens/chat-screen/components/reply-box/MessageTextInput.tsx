@@ -310,12 +310,11 @@ export const MessageTextInput = ({
                     { maxHeight: iosMaxHeight },
                   ]
                 : tailwind.style(
-                    'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px] android:leading-[18px]',
+                    'text-base font-inter-normal-20 tracking-[0.24px] leading-[20px]',
                     'ml-[5px] mr-2 py-2 pl-3 pr-[36px] rounded-2xl text-gray-950',
                     'min-h-9 max-h-[76px]',
                     isPrivateMessage ? 'bg-amber-100' : 'bg-blackA-A4',
                   ),
-            // TODO: Try settings includeFontPadding to false and have a single lineHeight value of 20
           ]}
           placeholderTextColor={tailwind.color('bg-gray-800')}
           maxLength={maxLength}
@@ -326,7 +325,7 @@ export const MessageTextInput = ({
           }
           value={messageContent}
           returnKeyType={'default'}
-          textAlignVertical="top"
+          textAlignVertical={composer ? 'top' : 'center'}
           underlineColorAndroid="transparent"
           onFocus={handleOnFocus}
           onBlur={handleOnBlur}

@@ -83,7 +83,7 @@ const MessageActionsSheet = ({
                 )}>
                 <Animated.Text
                   style={tailwind.style(
-                    'text-base text-gray-950 font-inter-420-20 leading-[21px] tracking-[0.16px] capitalize',
+                    'text-base text-gray-950 font-inter-420-20 leading-[21px] tracking-[0.16px]',
                   )}>
                   {option.title}
                 </Animated.Text>

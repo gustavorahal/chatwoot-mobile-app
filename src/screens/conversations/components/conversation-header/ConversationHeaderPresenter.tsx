@@ -116,7 +116,11 @@ const LeftSlot = ({
       <Animated.View
         style={[tailwind.style('absolute inset-0 flex-row items-center'), searchStyle]}
         pointerEvents={searchActive ? 'auto' : 'none'}>
-        <Pressable onPress={onLeftIconPress} hitSlop={16}>
+        <Pressable
+          onPress={onLeftIconPress}
+          hitSlop={16}
+          accessibilityRole="button"
+          accessibilityLabel={i18n.t('CONVERSATION.HEADER.SEARCH')}>
           <Icon size={24} icon={<SearchIcon stroke={tailwind.color('text-gray-800')} />} />
         </Pressable>
       </Animated.View>

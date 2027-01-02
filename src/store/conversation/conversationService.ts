@@ -251,10 +251,13 @@ export class ConversationService {
 
   static async toggleTyping(payload: TypingPayload): Promise<void> {
     const { conversationId, typingStatus, isPrivate } = payload;
-    await apiService.post(`conversations/${conversationId}/toggle_typing_status`, {
-      typing_status: typingStatus,
-      is_private: isPrivate,
-    });
+    // On Android the error message covers the send button.
+    const config: AccountScopedRequestConfig = { quietStatuses: [-1] };
+    await apiService.post(
+      `conversations/${conversationId}/toggle_typing_status`,
+      { typing_status: typingStatus, is_private: isPrivate },
+      config,
+    );
   }
 
   static async togglePriority(payload: TogglePriorityPayload): Promise<void> {

@@ -67,10 +67,10 @@ const ListItem = (props: ListItemProps) => {
               {listItem.title}
             </Animated.Text>
           </Animated.View>
-          <Animated.View style={tailwind.style('flex flex-row items-center pr-3')}>
+          <Animated.View style={tailwind.style('flex flex-row flex-shrink items-center pl-3 pr-3')}>
             <Animated.Text
               style={tailwind.style(
-                'text-base font-inter-normal-20 leading-[22px] tracking-[0.16px]',
+                'flex-shrink text-right text-base font-inter-normal-20 leading-[22px] tracking-[0.16px]',
                 listItem.subtitleType === 'light' ? 'text-gray-900' : 'text-gray-950',
               )}>
               {listItem.subtitle}

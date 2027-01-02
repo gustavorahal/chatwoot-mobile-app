@@ -72,14 +72,14 @@ export const ReplyWarning = (props: ReplyWarningProps) => {
       <Animated.View style={tailwind.style('flex-1')}>
         <Animated.Text
           style={tailwind.style(
-            'text-sm tracking-[0.32px] leading-[15px] font-inter-420-20 text-white',
+            'text-sm tracking-[0.32px] leading-[18px] font-inter-420-20 text-white',
           )}>
           {`${expandTabs(replyBannerMessage())} `}
           {linkText ? (
             <Animated.Text
               onPress={() => openURL({ URL: replyWindowLink() })}
               style={tailwind.style(
-                'text-sm tracking-[0.32px] leading-[15px] font-inter-420-20 text-white underline',
+                'text-sm tracking-[0.32px] leading-[18px] font-inter-420-20 text-white underline',
               )}>
               {linkText}
             </Animated.Text>
