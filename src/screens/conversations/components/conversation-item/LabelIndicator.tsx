@@ -24,11 +24,11 @@ const LabelText = ({ labelText, labelColor }: { labelText: string; labelColor: s
   const iosText = useIOSListText();
   return (
     // Exact line height avoids clipping descenders.
-    <NativeView style={tailwind.style('flex-row items-center', iosText ? '' : 'py-[3px]')}>
+    <NativeView style={tailwind.style('flex-row items-center', iosText ? '' : 'py-0.5')}>
       <NativeView style={tailwind.style('h-[5px] w-[5px] rounded-full', `bg-[${labelColor}]`)} />
       <Text
         style={tailwind.style(
-          'pl-1 text-sm font-inter-420-20 leading-[16px] tracking-[0.32px] text-gray-700',
+          'pl-1 text-sm font-inter-420-20 leading-[18px] tracking-[0.32px] text-gray-700',
           iosText && IOS_LIST_TEXT.footnote,
         )}>
         {labelText}

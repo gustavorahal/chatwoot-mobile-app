@@ -16,7 +16,7 @@ export const UnreadIndicator = (props: UnreadIndicatorProps) => {
   return (
     <NativeView
       style={tailwind.style(
-        'min-h-5 min-w-5 px-px flex justify-center items-center rounded-full bg-blue-700',
+        'min-h-5 min-w-5 px-1 flex justify-center items-center rounded-full bg-blue-700',
       )}>
       <Text
         style={tailwind.style(

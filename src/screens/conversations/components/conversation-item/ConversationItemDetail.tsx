@@ -90,6 +90,22 @@ export const ConversationItemDetailContent = memo((props: ConversationDetailSubC
     return null;
   }
 
+  const assigneeAndUnread = (
+    <AnimatedNativeView style={tailwind.style('flex flex-row items-end gap-1')}>
+      {assignee ? (
+        <NativeView style={tailwind.style(unreadCount >= 1 ? 'pr-1' : '')}>
+          <Avatar
+            size="sm"
+            name={assignee.name as string}
+            src={{ uri: assignee.thumbnail } as ImageURISource}
+          />
+        </NativeView>
+      ) : null}
+
+      {unreadCount >= 1 && <UnreadIndicator count={unreadCount} />}
+    </AnimatedNativeView>
+  );
+
   return (
     <NativeView
       style={tailwind.style(
@@ -138,11 +154,7 @@ export const ConversationItemDetailContent = memo((props: ConversationDetailSubC
               <ConversationLastMessage numberOfLines={1} lastMessage={lastMessage as Message} />
             )}
 
-            {unreadCount >= 1 && (
-              <NativeView style={tailwind.style('flex-shrink-0')}>
-                <UnreadIndicator count={unreadCount} />
-              </NativeView>
-            )}
+            {assigneeAndUnread}
           </AnimatedNativeView>
           <AnimatedNativeView
             style={tailwind.style(
@@ -170,16 +182,6 @@ export const ConversationItemDetailContent = memo((props: ConversationDetailSubC
               )}
               {hasLabels && <LabelIndicator labels={labels} allLabels={allLabels} />}
             </AnimatedNativeView>
-
-            {assignee ? (
-              <AnimatedNativeView>
-                <Avatar
-                  size="sm"
-                  name={assignee.name as string}
-                  src={{ uri: assignee.thumbnail } as ImageURISource}
-                />
-              </AnimatedNativeView>
-            ) : null}
           </AnimatedNativeView>
         </AnimatedNativeView>
       ) : (
@@ -190,19 +192,7 @@ export const ConversationItemDetailContent = memo((props: ConversationDetailSubC
             <ConversationLastMessage numberOfLines={2} lastMessage={lastMessage as Message} />
           )}
 
-          <AnimatedNativeView style={tailwind.style('flex flex-row items-end gap-1')}>
-            {assignee ? (
-              <NativeView style={tailwind.style(unreadCount >= 1 ? 'pr-1' : '')}>
-                <Avatar
-                  size="sm"
-                  name={assignee.name as string}
-                  src={{ uri: assignee.thumbnail } as ImageURISource}
-                />
-              </NativeView>
-            ) : null}
-
-            {unreadCount >= 1 && <UnreadIndicator count={unreadCount} />}
-          </AnimatedNativeView>
+          {assigneeAndUnread}
         </AnimatedNativeView>
       )}
     </NativeView>
