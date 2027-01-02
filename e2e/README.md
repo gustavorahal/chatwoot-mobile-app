@@ -26,6 +26,7 @@ Only one tool can read the screen of an Android device at a time. If Maestro say
 - The screen is as wide as on a Galaxy S24 Ultra (384 dp), with font size 1.15 and the app in Portuguese. `run.sh` puts the emulator back to its defaults at the end.
 - The `login` flow signs in and saves the data of the app. The other flows start from that copy, with a clean server, so they run in any order or alone.
 - `photos.js` creates the test photos: a portrait of more than 5 MB that is only upright through its EXIF data, a HEIC and a small JPEG.
+- As with a real server and S3, a sent file can only be downloaded 2 seconds after its message is confirmed.
 - Flows change the server and the network with `scripts/control.js` (fail, drop, delay, offline) and check what it received with `scripts/expect-sent.js`, which also fails on a duplicate.
 
 ## What it covers
@@ -35,7 +36,7 @@ Only one tool can read the screen of an Android device at a time. If Maestro say
 | `login`                         | Language, server address, email and password                                                                |
 | `send-text`                     | A double tap on send, fast or slow, sends one message and starts no recording                               |
 | `sent-message-visible`          | The sent message shows at the bottom when the socket answers in 2 to 150 ms                                 |
-| `sent-photos-visible`           | The last of three photos sent with a text shows                                                             |
+| `sent-photos-visible`           | The last of three photos sent with a text shows, and all load although the server gets them late            |
 | `received-message-visible`      | With the chat at the bottom, a received message and a whole photo show                                      |
 | `scrolled-up`                   | While reading older messages nothing moves, and the arrow button goes to the new ones                       |
 | `search-result`                 | A search result opens the chat at that message, and the arrow button goes to the newest                     |

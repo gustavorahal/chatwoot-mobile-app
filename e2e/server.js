@@ -15,6 +15,8 @@ const PHONE_FONT_SCALE = 1.15;
 const WAIT_TIMEOUT_MS = 20_000;
 // Long enough for a duplicate of an expected message to arrive.
 const SENT_SETTLE_MS = 1500;
+// Chatwoot announces a message before its file reaches the storage.
+const STORAGE_DELAY_MS = 2000;
 
 const seconds = () => Math.floor(Date.now() / 1000);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -136,6 +138,9 @@ const createState = () => ({
   messages: { 1: createHistory(1), 2: createHistory(2), 3: createHistory(3) },
   sent: [],
   uploads: new Map(),
+  nextSignature: 1,
+  missedAddresses: new Set(),
+  shownUploads: new Set(),
 });
 
 let state = createState();
@@ -313,6 +318,30 @@ const createAttachment = (file, messageId, index = 0) => {
   };
 };
 
+/** Every request gets a new address for a few minutes, as with S3. */
+const redirectToStorage = pathname => ({
+  status: 302,
+  headers: {
+    location: `https://localhost:${APP_PORT}${pathname.replace('uploads', 'storage')}?signature=${state.nextSignature++}`,
+    'cache-control': 'max-age=300, private',
+  },
+  json: {},
+});
+
+/** An address that was used too early stays empty, as in the cache of a CDN. */
+const readStorage = request => {
+  const id = request.url.split('/')[2];
+  const file = state.uploads.get(id);
+  const isMissing = !file || Date.now() < file.storedAt || state.missedAddresses.has(request.url);
+  if (isMissing) {
+    state.missedAddresses.add(request.url);
+    return { status: 404, json: {} };
+  }
+  // React Native asks for the size of a photo with "no-store". That request shows nothing.
+  if (request.headers['cache-control'] !== 'no-store') state.shownUploads.add(id);
+  return { file };
+};
+
 const receiveMessage = async (request, conversationId) => {
   const received = await readMessage(request);
   const { mode, sendDelay } = state;
@@ -334,7 +363,10 @@ const receiveMessage = async (request, conversationId) => {
   if (mode === 'fail') return { status: 500, json: { errors: ['Falha simulada'] } };
 
   const id = state.nextId++;
-  const attachments = received.files.map((file, index) => createAttachment(file, id, index));
+  const storedAt = Date.now() + STORAGE_DELAY_MS;
+  const attachments = received.files.map((file, index) =>
+    createAttachment({ ...file, storedAt }, id, index),
+  );
   const message = createMessage({
     conversationId,
     id,
@@ -433,10 +465,8 @@ const answerApp = async request => {
   }
   if (pathname === '/api') return { json: { version: '4.21.0' } };
   if (pathname === '/api/v1/profile') return { json: user };
-  if (pathname.startsWith('/uploads/')) {
-    const file = state.uploads.get(pathname.split('/')[2]);
-    return file ? { file } : { status: 404, json: {} };
-  }
+  if (pathname.startsWith('/uploads/')) return redirectToStorage(pathname);
+  if (pathname.startsWith('/storage/')) return readStorage(request);
 
   const route = pathname.replace(/^\/api\/v1\/accounts\/1\/?/, '');
   const target = route.match(/^conversations\/(\d+)\/messages$/);
@@ -598,6 +628,7 @@ const commands = {
   'open-reply-window': () => Object.assign(state, { canReplyToBruno: true }),
   'wait-for-socket': () => waitUntil(() => sockets.size > 0),
   'expect-saved-photos': count => waitUntil(() => listSavedPhotos().length === Number(count)),
+  'expect-shown-uploads': count => waitUntil(() => state.shownUploads.size === Number(count)),
   wait: milliseconds => sleep(Number(milliseconds)),
   'wait-for-read': () => waitUntil(() => state.pendingReads > 0),
 };

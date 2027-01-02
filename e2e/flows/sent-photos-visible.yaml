@@ -1,5 +1,5 @@
 appId: ${APP_ID}
-name: The last of the photos sent with a text is visible
+name: The last of the photos sent with a text is visible, and all of them load from the server
 ---
 - runFlow: common/open-chat.yaml
 - tapOn: Mensagem
@@ -11,3 +11,5 @@ name: The last of the photos sent with a text is visible
     env: { EXPECTED: '[{}, {}, {}]' }
 # Only the last photo of the group shows the time.
 - assertVisible: { text: '\d\d:\d\d', below: { id: message-photo } }
+# The server does not have the photos yet when it confirms the messages.
+- runScript: { file: ../scripts/control.js, env: { COMMAND: expect-shown-uploads/3 } }
