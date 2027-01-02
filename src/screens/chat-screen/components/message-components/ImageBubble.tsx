@@ -32,6 +32,7 @@ export const ImageBubbleContainer = (props: ImageContainerProps) => {
     <Galeria urls={[imageSrc]}>
       <Galeria.Image {...getViewerActions(imageSrc)}>
         <Image
+          testID="message-photo"
           source={{ uri: imageSrc }}
           contentFit="contain"
           style={[tailwind.style('bg-gray-100 overflow-hidden'), imageStyle]}

@@ -31,6 +31,7 @@ export const AddCommandButton = ({
       layout={LinearTransition.springify().mass(1).damping(15).stiffness(105)}
       style={animatedStyle}>
       <Pressable
+        testID="add-attachment"
         {...otherProps}
         style={({ pressed }) => [tailwind.style(pressed ? 'opacity-70' : '')]}
         {...handlers}>
