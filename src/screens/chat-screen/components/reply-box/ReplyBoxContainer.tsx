@@ -580,16 +580,15 @@ const BottomSheetContent = () => {
 
   // The microphone takes the place of the send button, so a double tap on send would also start a
   // new recording.
-  const recorderClosedAt = useRef(0);
+  const isMicrophoneShown =
+    !isVoiceRecorderOpen && messageContent.length === 0 && attachmentsLength === 0;
+  const microphoneShownAt = useRef(0);
   useEffect(() => {
-    if (!isVoiceRecorderOpen) return;
-    return () => {
-      recorderClosedAt.current = Date.now();
-    };
-  }, [isVoiceRecorderOpen]);
+    if (isMicrophoneShown) microphoneShownAt.current = Date.now();
+  }, [isMicrophoneShown]);
 
   const onPressVoiceRecordIcon = () => {
-    if (Date.now() - recorderClosedAt.current < DOUBLE_TAP_MS) return;
+    if (Date.now() - microphoneShownAt.current < DOUBLE_TAP_MS) return;
     if (isInCall) {
       showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.IN_CALL') });
       return;
