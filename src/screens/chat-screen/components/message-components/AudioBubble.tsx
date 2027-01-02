@@ -83,11 +83,7 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
         currentPosition.value = playBackData.currentPosition;
         totalDuration.value = playBackData.duration;
       }
-      // Without data, something else stopped the player, such as a voice recording.
-      const hasEnded = playBackData
-        ? playBackData.currentPosition === playBackData.duration
-        : status === AudioStatus.STOPPED;
-      if (hasEnded) {
+      if (status === AudioStatus.STOPPED) {
         currentPosition.value = 0;
         totalDuration.value = 0;
         setAudioPlaying(false);
@@ -152,15 +148,24 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
       setAudioPlaying(!isAudioPlaying);
     } else {
       setIsSoundLoading(true);
-      startPlayer(convertedAudioSrc, audioPlayBackStatus)
-        .then(() => {
+      // iOS has prepared the file before, because it may have to convert it.
+      const getFile = async () =>
+        Platform.OS === 'android'
+          ? preparePlayableAudio({ dataUrl: audioSrc, contentType, extension })
+          : convertedAudioSrc;
+      startPlayer(convertedAudioSrc, audioPlayBackStatus, getFile)
+        .then(hasStarted => {
           setIsSoundLoading(false);
+          if (!hasStarted) return;
           setAudioPlaying(true);
           dispatch(setCurrentPlayingAudioSrc(convertedAudioSrc));
         })
         .catch(onPlaybackError);
     }
   }, [
+    audioSrc,
+    contentType,
+    extension,
     convertedAudioSrc,
     currentPlayingAudioSrc,
     isAudioPlaying,
@@ -238,7 +243,14 @@ export const AudioBubblePlayer = React.memo((props: AudioPlayerProps) => {
 
   return (
     <View style={tailwind.style('w-full flex flex-row items-center flex-1')}>
-      <Pressable disabled={isSoundLoading} hitSlop={10} onPress={togglePlayback}>
+      <Pressable
+        disabled={isSoundLoading}
+        hitSlop={10}
+        onPress={togglePlayback}
+        accessibilityRole="button"
+        accessibilityLabel={i18n.t(
+          isCurrentAudioSrcPlaying ? 'CONVERSATION.PAUSE_AUDIO' : 'CONVERSATION.PLAY_AUDIO',
+        )}>
         {isSoundLoading ? (
           <Animated.View>
             <Spinner size={13} stroke={iconColor} />

@@ -9,6 +9,9 @@ export type Callback = (args: { status: AudioStatus; data?: PlayBackType }) => v
 
 type Path = string | undefined;
 
+/** Gives the file to play for a path, for example after downloading it. */
+type GetFile = () => Promise<string>;
+
 export enum AudioStatus {
   PLAYING = 'PLAYING',
   STARTED = 'STARTED',
@@ -20,6 +23,7 @@ export enum AudioStatus {
 let audioRecorderPlayer: AudioRecorderPlayer | undefined;
 let currentPath: Path;
 let currentCallback: Callback = () => {};
+let getCurrentFile: GetFile;
 let currentPosition = 0;
 let cutOff = false;
 
@@ -38,12 +42,20 @@ export const onPlaybackStart = (listener: () => unknown) => {
 
 const announcePlayback = () => Promise.all([...playbackStartListeners].map(listener => listener()));
 
-const play = async (path: string, from = 0) => {
+/** Often enough to follow a voice. The library shares this interval between playing and recording. */
+export const reportOften = (player: AudioRecorderPlayer) =>
+  player.setSubscriptionDuration(0.1).catch(() => {});
+
+/** Returns false when something else stopped or replaced it before it could start. */
+const play = async (from = 0) => {
   cutOff = false;
   const player = new AudioRecorderPlayer();
   audioRecorderPlayer = player;
   try {
-    await player.startPlayer(path);
+    await reportOften(player);
+    const file = await getCurrentFile();
+    if (audioRecorderPlayer !== player) return false;
+    await player.startPlayer(file);
     if (from > 0) await player.seekToPlayer(from);
   } catch (error) {
     // The native player refuses every later start until the failed one is released.
@@ -51,7 +63,8 @@ const play = async (path: string, from = 0) => {
     throw error;
   }
   player.addPlayBackListener(async e => {
-    if (e.currentPosition === e.duration) {
+    // The duration of a stream can be unknown.
+    if (e.isFinished || e.currentPosition === e.duration) {
       if (currentPosition > 0 && e.duration - currentPosition > CUT_OFF_GAP_MS) {
         const stoppedAt = currentPosition;
         if (!(await releasePlayer(player))) return;
@@ -73,6 +86,7 @@ const play = async (path: string, from = 0) => {
       });
     }
   });
+  return true;
 };
 
 const releasePlayer = async (player: AudioRecorderPlayer) => {
@@ -83,7 +97,11 @@ const releasePlayer = async (player: AudioRecorderPlayer) => {
   return true;
 };
 
-export const startPlayer = async (path: string, callback: Callback) => {
+export const startPlayer = async (
+  path: string,
+  callback: Callback,
+  getFile: GetFile = async () => path,
+) => {
   await announcePlayback();
   if (currentPath === undefined) {
     currentPath = path;
@@ -103,13 +121,15 @@ export const startPlayer = async (path: string, callback: Callback) => {
 
   if (shouldBeResumed) {
     await resumePlayer();
-    return;
+    return true;
   }
 
-  await play(path);
+  getCurrentFile = getFile;
+  if (!(await play())) return false;
   currentCallback({
     status: AudioStatus.STARTED,
   });
+  return true;
 };
 
 export const pausePlayer = async () => {
@@ -120,7 +140,7 @@ export const pausePlayer = async () => {
 export const resumePlayer = async () => {
   await announcePlayback();
   if (!audioRecorderPlayer && currentPath && cutOff) {
-    await play(currentPath, currentPosition);
+    if (!(await play(currentPosition))) return;
   } else {
     await audioRecorderPlayer?.resumePlayer();
   }

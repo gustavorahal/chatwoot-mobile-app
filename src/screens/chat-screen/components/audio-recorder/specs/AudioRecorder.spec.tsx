@@ -4,6 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import { AudioRecorder } from '../AudioRecorder';
+import { RecordingLevels } from '../RecordingLevels';
 import { createVoiceRecording } from '../voiceRecording';
 
 type Options = Parameters<typeof createVoiceRecording>[0];
@@ -104,7 +105,7 @@ const renderRecorder = async (isPrivate = false) => {
 const report = (status: Parameters<Options['onStatus']>[0], position = 5000) =>
   act(async () => {
     options.onStatus(status);
-    options.onPosition(position);
+    options.onProgress(position, 0.5);
   });
 
 const button = (tree: TestRenderer.ReactTestRenderer, label: string) =>
@@ -216,6 +217,25 @@ describe('AudioRecorder', () => {
     expect(mockDispatch).not.toHaveBeenCalledWith('clearRecordingDraft');
     await report('closed');
     expect(mockDispatch).toHaveBeenCalledWith('clearRecordingDraft');
+  });
+
+  it('shows the sound that the microphone picks up, and that it records', async () => {
+    const tree = await renderRecorder();
+    const isShownAsRecording = () =>
+      tree.root.findAll(node => node.props.accessibilityLabel === 'RECORDING').length > 0;
+    expect(isShownAsRecording()).toBe(false);
+
+    await report('recording');
+    await act(async () => {
+      for (let i = 0; i < 100; i++) options.onProgress(5000 + i * 100, i / 100);
+    });
+    const { levels } = tree.root.findByType(RecordingLevels).props;
+    expect(levels).toHaveLength(60);
+    expect(levels.at(-1)).toBe(0.99);
+    expect(isShownAsRecording()).toBe(true);
+
+    await report('paused');
+    expect(isShownAsRecording()).toBe(false);
   });
 
   it('shows that the recording is a private note', async () => {

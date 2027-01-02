@@ -43,7 +43,7 @@ Only one tool can read the screen of an Android device at a time. If Maestro say
 | `failed-send`                   | A failed message says so, survives a restart and is sent once on retry                                      |
 | `offline-send`                  | A message sent without a connection shows that it failed. Its retry does not ask                            |
 | `unconfirmed-send`              | A message that arrived but got no answer is not sent again without asking, also not by Android itself       |
-| `voice-message`                 | A double tap on send uploads one Ogg file, marked as a voice message                                        |
+| `voice-message`                 | A double tap on send uploads one Ogg file, marked as a voice message. It then plays until its end           |
 | `killed-while-recording`        | The recording is still there after the app is killed, and can be sent                                       |
 | `leaving-a-recording`           | Going back during a recording asks before it discards it                                                    |
 | `voice-message-during-catch-up` | A recording sent while the app fetches what it missed arrives once                                          |

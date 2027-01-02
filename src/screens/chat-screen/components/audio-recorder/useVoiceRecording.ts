@@ -32,6 +32,7 @@ import {
 } from './voiceRecording';
 
 const KEEP_AWAKE_TAG = 'audio-recorder';
+const MAX_LEVELS = 60;
 
 type UseVoiceRecordingOptions = {
   format: RecordingFormat;
@@ -58,6 +59,7 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
 
   const [status, setStatus] = useState<RecordingStatus>('starting');
   const [position, setPosition] = useState(0);
+  const [levels, setLevels] = useState<number[]>([]);
   const recording = useRef<VoiceRecording | null>(null);
 
   useEffect(() => {
@@ -72,7 +74,10 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
         dispatch(clearRecordingDraft());
         latest.current.onClosed();
       },
-      onPosition: setPosition,
+      onProgress: (milliseconds, level) => {
+        setPosition(milliseconds);
+        setLevels(previous => [...previous, level].slice(-MAX_LEVELS));
+      },
       onInterrupted: reason =>
         showToast({
           message: i18n.t(
@@ -131,5 +136,5 @@ export const useVoiceRecording = (options: UseVoiceRecordingOptions) => {
     );
   });
 
-  return { status, position, recording };
+  return { status, position, levels, recording };
 };

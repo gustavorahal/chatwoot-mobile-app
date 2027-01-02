@@ -257,6 +257,8 @@
     "DELETE_MESSAGE_SUB_TITLE": "This action cannot be undone.",
     "COPY_MESSAGE": "Message copied to clipboard",
     "STORY_NOT_AVAILABLE": "This story is no longer available",
+    "PLAY_AUDIO": "Play audio",
+    "PAUSE_AUDIO": "Pause audio",
     "AUDIO_NOT_AVAILABLE": "This audio could not be loaded",
     "FILE_LOAD_ERROR": "File load error",
     "FILE_PREVIEW_ERROR": "Not able to preview file",
@@ -428,6 +430,7 @@
       "TRANSCRIPT_SHOW_LESS": "Show less"
     },
     "VOICE_RECORDER": {
+      "RECORDING": "Recording",
       "PAUSED": "Paused",
       "PRIVATE_NOTE": "Private note",
       "PAUSE": "Pause recording",

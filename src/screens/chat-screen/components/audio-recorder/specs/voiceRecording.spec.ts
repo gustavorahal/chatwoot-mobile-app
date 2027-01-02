@@ -19,6 +19,7 @@ jest.mock('react-native-audio-recorder-player', () => {
     stopRecorder: jest.fn(),
     pauseRecorder: jest.fn(),
     resumeRecorder: jest.fn(),
+    setSubscriptionDuration: jest.fn(() => Promise.resolve('set')),
     stopPlayer: jest.fn(() => Promise.resolve('stopped')),
   };
   return jest.requireActual('react-native-audio-recorder-player');
@@ -46,8 +47,8 @@ let held: { path: string; paused: boolean } | null;
 const flush = async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 };
-const tick = (currentPosition: number) =>
-  DeviceEventEmitter.emit('rn-recordback', { currentPosition });
+const tick = (currentPosition: number, currentMetering?: number) =>
+  DeviceEventEmitter.emit('rn-recordback', { currentPosition, currentMetering });
 
 const opened: VoiceRecording[] = [];
 const open = (overrides: Partial<Parameters<typeof createVoiceRecording>[0]> = {}) => {
@@ -57,7 +58,7 @@ const open = (overrides: Partial<Parameters<typeof createVoiceRecording>[0]> = {
     getPathsInUse: () => [],
     mustPause: () => false,
     onStatus,
-    onPosition: jest.fn(),
+    onProgress: jest.fn(),
     onWorthKeeping: jest.fn(),
     onInterrupted: jest.fn(),
     onAbandoned: jest.fn(),
@@ -115,6 +116,26 @@ describe('voice recording', () => {
     expect(chat.onAbandoned).toHaveBeenCalledWith(
       expect.objectContaining({ uri: `file://${path}`, type: 'audio/ogg', isVoiceMessage: true }),
     );
+  });
+
+  it('reports how loud the microphone is, often enough to follow a voice', async () => {
+    const onProgress = jest.fn();
+    open({ onProgress });
+    await flush();
+    const [, , isMeasuring] = native.startRecorder.mock.lastCall!;
+    expect(isMeasuring).toBe(true);
+    expect(native.setSubscriptionDuration).toHaveBeenLastCalledWith(0.1);
+
+    // -160 is what Android reports when the microphone gives nothing at all.
+    [-160, -50, -25, 0].forEach(decibels => tick(5000, decibels));
+    expect(onProgress.mock.calls.map(([, level]) => level)).toEqual([0, 0, 0.5, 1]);
+  });
+
+  it('records even if the level cannot be reported more often', async () => {
+    native.setSubscriptionDuration.mockRejectedValueOnce(new Error('unavailable'));
+    const chat = open();
+    await flush();
+    expect(chat.status()).toBe('recording');
   });
 
   it('never sends the audio of one chat from another', async () => {

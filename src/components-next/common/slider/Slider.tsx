@@ -55,7 +55,15 @@ export const Slider = (props: SliderProps) => {
     () => currentPosition.value,
     (next, _prev) => {
       translationX.value = withSpring(
-        interpolate(next, [0, totalDuration.value], [0, sliderMaxWidth.value - 16]),
+        // The duration is not positive when it is unknown.
+        totalDuration.value > 0
+          ? interpolate(
+              next,
+              [0, totalDuration.value],
+              [0, sliderMaxWidth.value - 16],
+              Extrapolation.CLAMP,
+            )
+          : 0,
         {
           damping: 24,
           stiffness: 200,

@@ -1,6 +1,6 @@
 import { useTailwind } from '@/theme/useTailwind';
 import React from 'react';
-import { Alert, Pressable } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 import { isUndefined } from 'lodash';
 import * as Sentry from '@sentry/react-native';
@@ -14,7 +14,10 @@ import { PauseIcon, PlayIcon } from '../message-components';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import { usePaneRightInset } from '@/navigation/split/usePaneRightInset';
 import { MIN_RECORDING_MS, type RecordingFormat } from './voiceRecording';
+import { RecordingLevels } from './RecordingLevels';
 import { useVoiceRecording } from './useVoiceRecording';
+
+const BLINK_MS = 500;
 
 /**
  * The function `millisecondsToTimeString` converts a given number of milliseconds into a formatted
@@ -65,7 +68,7 @@ export const AudioRecorder = ({
   const RecorderSegmentWidth = useContainerWidth() - usePaneRightInset() - 8 - 80 - 12;
   const { setIsVoiceRecorderOpen } = useChatWindowContext();
 
-  const { status, position, recording } = useVoiceRecording({
+  const { status, position, levels, recording } = useVoiceRecording({
     format,
     onWorthKeeping: onRecordingWorthKeeping,
     onAbandoned: onRecordingAbandoned,
@@ -76,7 +79,11 @@ export const AudioRecorder = ({
   const canSend = isOpen && position >= MIN_RECORDING_MS;
   // The same colors as the private note bubble.
   const ink = isPrivate ? 'text-amber-950' : 'text-whiteA-A12';
+  const fill = isPrivate ? 'bg-amber-950' : 'bg-white';
   const iconColor = isPrivate ? tailwind.color('text-amber-950') : 'white';
+
+  // It follows the recorder instead of a clock, so it stops when the recorder does.
+  const isDotBright = Math.floor(position / BLINK_MS) % 2 === 0;
 
   const deleteRecording = () => recording.current?.discard();
 
@@ -139,14 +146,30 @@ export const AudioRecorder = ({
           <Animated.Text
             numberOfLines={1}
             style={tailwind.style(
-              'flex-1 px-3 text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]',
+              'shrink pl-3 text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]',
               ink,
             )}>
             {label}
           </Animated.Text>
         ) : null}
+        <RecordingLevels levels={levels} barStyle={fill} />
+        {status === 'recording' ? (
+          <View
+            accessible
+            accessibilityLabel={i18n.t('CONVERSATION.VOICE_RECORDER.RECORDING')}
+            style={tailwind.style(
+              'h-2 w-2 mr-1.5 rounded-full',
+              fill,
+              isDotBright ? '' : 'opacity-30',
+            )}
+          />
+        ) : null}
         <Animated.Text
-          style={tailwind.style('text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]', ink)}>
+          style={[
+            tailwind.style('text-xs leading-[14px] font-inter-420-20 tracking-[0.32px]', ink),
+            // Keeps the bars still while the digits change.
+            { fontVariant: ['tabular-nums'] },
+          ]}>
           {millisecondsToTimeString(position)}
         </Animated.Text>
       </Animated.View>

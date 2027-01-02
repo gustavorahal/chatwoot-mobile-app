@@ -11,7 +11,7 @@ import { openSettings } from 'react-native-permissions';
 import i18n from '@/i18n';
 import type { AttachmentFile } from '@/store/conversation/conversationTypes';
 import { convertAacToWav } from '@/utils/audioConverter';
-import { onPlaybackStart, stopPlayer } from './AudioManager';
+import { onPlaybackStart, reportOften, stopPlayer } from './AudioManager';
 
 export type RecordingFormat = 'audio/ogg' | 'audio/aac' | 'audio/m4a' | 'audio/wav';
 export type RecordingStatus = 'starting' | 'recording' | 'paused' | 'closed';
@@ -19,6 +19,8 @@ export type RecordingStatus = 'starting' | 'recording' | 'paused' | 'closed';
 // At most 15 MB in the largest format, under the 16 MB that WhatsApp accepts for audio.
 export const MAX_RECORDING_MS = 30 * 60 * 1000;
 export const MIN_RECORDING_MS = 1000;
+// A quiet room is at about -50 dB, and full scale is 0 dB.
+const SILENCE_DB = -50;
 const LEFTOVER_AGE_MS = 24 * 60 * 60 * 1000;
 
 // Both Android formats stay playable when a recording is cut short. MP4 does not, because its index
@@ -54,6 +56,8 @@ let current: VoiceRecording | undefined;
 const recordingsFolder = () => `${ReactNativeBlobUtil.fs.dirs.DocumentDir}/voice-messages`;
 
 const toFilePath = (uri: string) => uri.replace(/^file:\/+/, '/');
+
+const toLevel = (decibels = SILENCE_DB) => Math.min(Math.max(1 - decibels / SILENCE_DB, 0), 1);
 
 const deleteFile = (path: string) => ReactNativeBlobUtil.fs.unlink(path).catch(() => {});
 
@@ -129,7 +133,8 @@ type VoiceRecordingOptions = {
   /** Whether recording now would only produce silence, for example with the app in the background. */
   mustPause: () => boolean;
   onStatus: (status: RecordingStatus) => void;
-  onPosition: (milliseconds: number) => void;
+  /** Reports the length so far and how loud the microphone is now, from 0 (silence) to 1. */
+  onProgress: (milliseconds: number, level: number) => void;
   /** There is enough audio to keep if the app closes. Only for formats that survive that. */
   onWorthKeeping: (file: AttachmentFile) => void;
   /** Something other than the user paused the recording. */
@@ -198,10 +203,10 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
 
   const listen = () => {
     player.removeRecordBackListener();
-    player.addRecordBackListener(({ currentPosition }: RecordBackType) => {
+    player.addRecordBackListener(({ currentPosition, currentMetering }: RecordBackType) => {
       if (isClosed()) return;
       position = currentPosition;
-      options.onPosition(position);
+      options.onProgress(position, toLevel(currentMetering));
       if (!isKept && path && position >= MIN_RECORDING_MS && Platform.OS === 'android') {
         isKept = true;
         options.onWorthKeeping(toAttachment(path, options.format));
@@ -232,7 +237,12 @@ export const createVoiceRecording = (options: VoiceRecordingOptions) => {
     const requestedPath = await preparePath(options.format, options.getPathsInUse());
     if (isClosed()) return;
     listen();
-    const uri = await player.startRecorder(requestedPath, getRecorderSettings(options.format));
+    await reportOften(player);
+    const uri = await player.startRecorder(
+      requestedPath,
+      getRecorderSettings(options.format),
+      true, // Also measure the sound level.
+    );
     if (!uri?.startsWith('file:')) throw new Error(`The recorder did not start: ${uri}`);
     path = toFilePath(uri);
     if (isClosed()) return;

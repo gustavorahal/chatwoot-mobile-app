@@ -39,7 +39,7 @@ patchedDependencies:
     hash: 0cc82646cedf0e8bf24e518594c46bedd028c52ac2045724f76c8dd883a7d7b1
     path: patches/ffmpeg-kit-react-native.patch
   react-native-audio-recorder-player@3.6.12:
-    hash: 3a2b2d49ee9367f1e26334cace46f9463f78400112674d99998496084ac23ecd
+    hash: 5c07900b201ad2f7970910f82757696d6ac88e941e77b4defd0717bc2532d2fc
     path: patches/react-native-audio-recorder-player@3.6.12.patch
   react-native-ios-context-menu@3.2.1:
     hash: 24b14e5e030d04f51b23591086b5e1fd490740e4d67497296e13cf129b6435ab
@@ -234,7 +234,7 @@ importers:
         version: 0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3)
       react-native-audio-recorder-player:
         specifier: ^3.6.11
-        version: 3.6.12(patch_hash=3a2b2d49ee9367f1e26334cace46f9463f78400112674d99998496084ac23ecd)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
+        version: 3.6.12(patch_hash=5c07900b201ad2f7970910f82757696d6ac88e941e77b4defd0717bc2532d2fc)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
       react-native-autoheight-webview:
         specifier: ^1.6.5
         version: 1.6.5(react-native-webview@13.16.1(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3))(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3)
@@ -10194,9 +10194,7 @@ snapshots:
       metro-runtime: 0.84.4
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@react-native/normalize-color@2.1.0': {}
 
@@ -14727,7 +14725,7 @@ snapshots:
     dependencies:
       prop-types: 15.8.1
 
-  react-native-audio-recorder-player@3.6.12(patch_hash=3a2b2d49ee9367f1e26334cace46f9463f78400112674d99998496084ac23ecd)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
+  react-native-audio-recorder-player@3.6.12(patch_hash=5c07900b201ad2f7970910f82757696d6ac88e941e77b4defd0717bc2532d2fc)(react-native@0.86.0(@babel/core@7.27.1)(@react-native/jest-preset@0.86.0(@babel/core@7.27.1)(react@19.2.3))(@react-native/metro-config@0.86.0(@babel/core@7.27.1))(@types/react@19.2.17)(react@19.2.3))(react@19.2.3):
     dependencies:
       hyochan-welcome: 1.0.1
       react: 19.2.3

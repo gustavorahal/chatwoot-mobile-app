@@ -257,6 +257,8 @@
     "DELETE_MESSAGE_SUB_TITLE": "Esta ação não pode ser desfeita.",
     "COPY_MESSAGE": "Mensagem copiada para área de transferência",
     "STORY_NOT_AVAILABLE": "Esta história não está mais disponível",
+    "PLAY_AUDIO": "Ouvir áudio",
+    "PAUSE_AUDIO": "Pausar áudio",
     "AUDIO_NOT_AVAILABLE": "Não foi possível carregar este áudio",
     "FILE_LOAD_ERROR": "Não foi possível baixar este arquivo",
     "FILE_PREVIEW_ERROR": "Não foi possível abrir este arquivo",
@@ -428,6 +430,7 @@
       "TRANSCRIPT_SHOW_LESS": "Mostrar menos"
     },
     "VOICE_RECORDER": {
+      "RECORDING": "Gravando",
       "PAUSED": "Pausada",
       "PRIVATE_NOTE": "Nota privada",
       "PAUSE": "Pausar gravação",
