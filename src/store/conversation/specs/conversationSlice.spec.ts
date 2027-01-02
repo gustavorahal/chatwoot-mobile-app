@@ -1,3 +1,4 @@
+import type { UnknownAction } from '@reduxjs/toolkit';
 import conversationReducer, {
   addConversation,
   addOrUpdateMessage,
@@ -462,5 +463,72 @@ describe('fetchPreviousMessages first load', () => {
 
     expect(state?.entities[conversation.id]?.messages.map(({ id }) => id)).toEqual([5]);
     expect(state?.isAllNewerMessagesFetched).toBe(false);
+  });
+});
+
+describe('fetchPreviousMessages back to the newest messages', () => {
+  const { fetchPreviousMessages } = conversationActions;
+  const arg = { conversationId: conversation.id };
+  const otherArg = { conversationId: conversation.id + 1, isFirstLoad: true };
+  const response = { ...arg, messages: [], meta: {} } as never;
+  const search = { ...arg, beforeId: 6, resetMessages: true };
+  const showSearch = [
+    addConversation({ ...conversation, messages: [] }),
+    fetchPreviousMessages.pending('search', search),
+    fetchPreviousMessages.fulfilled(response, 'search', search),
+  ];
+  const fail = (requestId: string, failedArg = arg) =>
+    fetchPreviousMessages.rejected(new Error('Network Error'), requestId, failedArg);
+
+  const hasNewest = (actions: UnknownAction[]) =>
+    actions.reduce<State | undefined>(conversationReducer, undefined)?.isAllNewerMessagesFetched;
+
+  it('still lacks them after a failed request', () => {
+    const start = [...showSearch, fetchPreviousMessages.pending('newest', arg)];
+
+    expect(hasNewest(start)).toBe(true);
+    expect(hasNewest([...start, fail('newest')])).toBe(false);
+  });
+
+  it('keeps them when an ordinary refresh fails', () => {
+    expect(hasNewest([fetchPreviousMessages.pending('refresh', arg), fail('refresh')])).toBe(true);
+  });
+
+  it('waits for the last of two requests', () => {
+    const start = [
+      ...showSearch,
+      fetchPreviousMessages.pending('first', arg),
+      fetchPreviousMessages.pending('second', arg),
+    ];
+
+    expect(hasNewest([...start, fail('first')])).toBe(true);
+    expect(hasNewest([...start, fail('first'), fail('second')])).toBe(false);
+    expect(
+      hasNewest([
+        ...start,
+        fetchPreviousMessages.fulfilled(response, 'first', arg),
+        fail('second'),
+      ]),
+    ).toBe(true);
+  });
+
+  it('does not mix up two chats', () => {
+    const openOther = fetchPreviousMessages.pending('other', otherArg);
+    const start = [...showSearch, fetchPreviousMessages.pending('newest', arg), openOther];
+
+    expect(hasNewest([...start, fail('newest')])).toBe(true);
+    expect(hasNewest([...start, fail('other', otherArg)])).toBe(true);
+    expect(hasNewest([...showSearch, openOther, fail('other', otherArg)])).toBe(true);
+  });
+
+  it('still lacks them after going back from a search in another chat', () => {
+    const otherSearch = { ...search, conversationId: otherArg.conversationId };
+    const start = [...showSearch, fetchPreviousMessages.pending('other', otherSearch)];
+    const older = fetchPreviousMessages.pending('older', { ...arg, beforeId: 5 });
+
+    expect(hasNewest([...start, older])).toBe(false);
+    expect(
+      hasNewest([...start, fetchPreviousMessages.pending('newest', arg), fail('newest')]),
+    ).toBe(false);
   });
 });

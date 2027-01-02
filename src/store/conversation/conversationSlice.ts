@@ -28,6 +28,8 @@ export interface ConversationState {
   // Whether all messages newer than the loaded set are fetched. False only after
   // a search jump, which loads a window that may sit before the latest messages.
   isAllNewerMessagesFetched: boolean;
+  // The last request that leads from a search to the newest messages. If it fails, they are missing.
+  newestRequestId?: string;
   isConversationFetching: boolean;
   isChangingConversationStatus: boolean;
 }
@@ -303,6 +305,11 @@ const conversationSlice = createSlice({
       })
       .addCase(conversationActions.fetchPreviousMessages.pending, (state, { meta }) => {
         const { conversationId, beforeId, afterId, resetMessages, isFirstLoad } = meta.arg;
+        if (isFirstLoad && state.messagesConversationId !== conversationId) {
+          // The search was in another chat.
+          state.isAllNewerMessagesFetched = true;
+          state.newestRequestId = undefined;
+        }
         state.messagesConversationId = conversationId;
         state.isLoadingMessages = true;
         if (isFirstLoad) {
@@ -310,7 +317,11 @@ const conversationSlice = createSlice({
         }
         if (resetMessages) {
           state.isAllNewerMessagesFetched = false;
+          state.newestRequestId = undefined;
         } else if (beforeId == null && afterId == null) {
+          if (!state.isAllNewerMessagesFetched || state.newestRequestId) {
+            state.newestRequestId = meta.requestId;
+          }
           state.isAllNewerMessagesFetched = true;
         }
       })
@@ -344,6 +355,7 @@ const conversationSlice = createSlice({
           conversation.messages.sort((a, b) => b.createdAt - a.createdAt);
           if (isCurrent) {
             state.isAllNewerMessagesFetched = messages.length < 20;
+            state.newestRequestId = undefined;
           }
         } else if (beforeId != null) {
           // A refresh or a search can replace the messages that this page continues.
@@ -355,6 +367,9 @@ const conversationSlice = createSlice({
         } else {
           // A search opened meanwhile shows old messages, which these would not connect to.
           if (!state.isAllNewerMessagesFetched) return;
+          if (isCurrent) {
+            state.newestRequestId = undefined;
+          }
           const held = conversation.messages.filter(
             message =>
               isUnsentMessage(message) || isBeingSent(message) || message.id >= dropsBeforeId,
@@ -373,6 +388,10 @@ const conversationSlice = createSlice({
       .addCase(conversationActions.fetchPreviousMessages.rejected, (state, { meta }) => {
         if (state.messagesConversationId === meta.arg.conversationId) {
           state.isLoadingMessages = false;
+          if (state.newestRequestId === meta.requestId) {
+            state.isAllNewerMessagesFetched = false;
+            state.newestRequestId = undefined;
+          }
         }
       })
       .addCase(conversationActions.toggleConversationStatus.pending, (state, action) => {
