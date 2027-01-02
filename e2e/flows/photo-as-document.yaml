@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+name: A photo sent as a document arrives unchanged
+---
+- runFlow: common/open-chat.yaml
+- tapOn: { id: add-attachment }
+- tapOn: Fotos
+- tapOn: Photo taken on Dec 20.* # red
+- tapOn: Done
+- tapOn: { text: Enviar fotos como documento.*, index: 1 }
+- tapOn: { id: send-message }
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: >-
+        [{ "files": [{ "type": "application/octet-stream", "isOriginal": true }] }]

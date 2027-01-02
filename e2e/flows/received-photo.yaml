@@ -1,0 +1,28 @@
+appId: ${APP_ID}
+name: A received photo can be saved and shared without a permission prompt
+---
+- runFlow: common/signed-in.yaml
+- launchApp:
+    permissions: { all: deny, notifications: allow }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-photo } }
+- tapOn: Ana Cliente
+- longPressOn: Segue a foto
+- tapOn: (?i)salvar na galeria
+- runScript: { file: ../scripts/control.js, env: { COMMAND: expect-saved-photos/1 } }
+- longPressOn: Segue a foto
+- tapOn: (?i)compartilhar
+- assertVisible: Sharing image
+- back
+- tapOn: { id: message-photo }
+- tapOn: Salvar na galeria
+- runScript: { file: ../scripts/control.js, env: { COMMAND: expect-saved-photos/2 } }
+- tapOn: Compartilhar
+- assertVisible: Sharing image
+- back
+- assertVisible: Compartilhar
+- takeScreenshot: viewer-gestures
+- runScript: { file: ../scripts/control.js, env: { COMMAND: navigation/threebutton } }
+- waitForAnimationToEnd
+- assertVisible: Compartilhar
+- takeScreenshot: viewer-buttons

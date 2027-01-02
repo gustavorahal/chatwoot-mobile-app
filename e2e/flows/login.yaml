@@ -6,7 +6,7 @@ name: Login
 - launchApp:
     clearState: true
     permissions: { all: allow }
-- tapOn: Change language|Alterar idioma
+- tapOn: Change language
 - scrollUntilVisible:
     element: Portuguese \(Brazil\)
     speed: 80
@@ -28,6 +28,5 @@ name: Login
 - inputText: senha-falsa-1
 - hideKeyboard
 - tapOn: Entrar
-- tapOn: { id: tab-conversations }
 - assertVisible: Ana Cliente
 - runScript: { file: ../scripts/control.js, env: { COMMAND: save-signed-in } }

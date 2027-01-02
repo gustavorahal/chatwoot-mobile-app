@@ -1,6 +1,6 @@
 # Sends TEXT in the open chat.
 appId: ${APP_ID}
 ---
-- tapOn: { text: Digite a mensagem, waitToSettleTimeoutMs: 500 }
+- tapOn: { text: Mensagem, waitToSettleTimeoutMs: 500 }
 - inputText: ${TEXT}
 - tapOn: { id: send-message, waitToSettleTimeoutMs: 500 }

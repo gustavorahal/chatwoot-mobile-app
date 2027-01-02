@@ -6,17 +6,24 @@ const { readFileSync, writeFileSync } = require('fs');
 const http = require('http');
 const https = require('https');
 const path = require('path');
+const { PHOTOS, describePhoto } = require('./photos');
 
 const cache = path.join(__dirname, '.cache');
 const APP_PORT = 3999;
 const CONTROL_PORT = 3998;
 const PHONE_FONT_SCALE = 1.15;
-const SENT_TIMEOUT_MS = 10_000;
+const WAIT_TIMEOUT_MS = 20_000;
 // Long enough for a duplicate of an expected message to arrive.
 const SENT_SETTLE_MS = 1500;
 
 const seconds = () => Math.floor(Date.now() / 1000);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+const waitUntil = async isReady => {
+  const deadline = Date.now() + WAIT_TIMEOUT_MS;
+  while (!isReady() && Date.now() < deadline) await sleep(50);
+  return isReady();
+};
 
 const user = {
   id: 1,
@@ -118,8 +125,12 @@ const createHistory = conversationId => {
 };
 
 const createState = () => ({
-  mode: 'ok', // ok, fail (HTTP 500) or hang (no answer)
+  mode: 'ok', // for sent messages: ok, fail (HTTP 500) or hang (no answer)
+  droppedSend: 0, // the connection drops on this sent message, counting from 1
   sendDelay: 0, // milliseconds until a sent message is answered
+  readDelay: 0, // milliseconds until a request for data is answered
+  pendingReads: 0,
+  canReplyToBruno: false,
   socketDelay: 8, // milliseconds from that answer to the same message in the socket
   nextId: 2000,
   messages: { 1: createHistory(1), 2: createHistory(2), 3: createHistory(3) },
@@ -128,6 +139,8 @@ const createState = () => ({
 });
 
 let state = createState();
+// Off, the server is out of reach for the app, but not for the flows.
+let isServerOn = true;
 
 const conversation = id => {
   const lastMessage = state.messages[id].at(-1);
@@ -137,7 +150,7 @@ const conversation = id => {
     uuid: `uuid-${id}`,
     inbox_id: 1,
     status: 'open',
-    can_reply: id !== 2,
+    can_reply: id !== 2 || state.canReplyToBruno,
     muted: false,
     snoozed_until: null,
     unread_count: id === 3 ? 12 : 0,
@@ -180,13 +193,17 @@ const sendFrame = (socket, data) => {
   if (socket.writable) socket.write(Buffer.concat([header, body]));
 };
 
-const broadcast = (event, data) =>
+const broadcast = (event, message) => {
+  const { last_activity_at, unread_count } = conversation(message.conversation_id);
+  const data = {
+    ...message,
+    account_id: 1,
+    conversation: { assignee_id: user.id, last_activity_at, unread_count },
+  };
   sockets.forEach(socket =>
-    sendFrame(socket, {
-      identifier: socket.identifier,
-      message: { event, data: { ...data, account_id: 1 } },
-    }),
+    sendFrame(socket, { identifier: socket.identifier, message: { event, data } }),
   );
+};
 
 /** Splits the received bytes into text frames. Returns the frames and the bytes still incomplete. */
 const readFrames = buffer => {
@@ -278,42 +295,46 @@ const confirmMessage = message => {
   );
 };
 
+const createAttachment = (file, messageId, index = 0) => {
+  const id = messageId * 10 + index;
+  state.uploads.set(String(id), file);
+  const url = `https://localhost:${APP_PORT}/uploads/${id}/${file.name}`;
+  const kind = file.type.split('/')[0];
+  return {
+    id,
+    message_id: messageId,
+    account_id: 1,
+    file_type: ['image', 'audio', 'video'].includes(kind) ? kind : 'file',
+    content_type: file.type,
+    extension: path.extname(file.name).slice(1),
+    data_url: url,
+    thumb_url: url,
+    file_size: file.bytes.length,
+  };
+};
+
 const receiveMessage = async (request, conversationId) => {
   const received = await readMessage(request);
   const { mode, sendDelay } = state;
+  const isDropped = state.sent.length + 1 === state.droppedSend;
   state.sent.push({
     conversationId,
     text: received.content ?? '',
     isPrivate: isTrue(received.private),
     isVoice: isTrue(received.is_voice_message),
-    files: received.files.map(({ type, bytes }) => ({
-      type,
-      size: bytes.length,
-      signature: bytes.toString('latin1', 0, 4),
-    })),
-    isAccepted: mode === 'ok',
+    files: received.files,
+    isAccepted: mode === 'ok' && !isDropped,
   });
+  if (isDropped) {
+    request.socket.destroy();
+    return undefined;
+  }
   if (mode === 'hang') return undefined;
   await sleep(sendDelay);
   if (mode === 'fail') return { status: 500, json: { errors: ['Falha simulada'] } };
 
   const id = state.nextId++;
-  const attachments = received.files.map((file, index) => {
-    const fileId = id * 10 + index;
-    state.uploads.set(String(fileId), file);
-    const url = `https://localhost:${APP_PORT}/uploads/${fileId}`;
-    return {
-      id: fileId,
-      message_id: id,
-      account_id: 1,
-      file_type: file.type.split('/')[0],
-      content_type: file.type,
-      extension: path.extname(file.name).slice(1),
-      data_url: url,
-      thumb_url: url,
-      file_size: file.bytes.length,
-    };
-  });
+  const attachments = received.files.map((file, index) => createAttachment(file, id, index));
   const message = createMessage({
     conversationId,
     id,
@@ -327,7 +348,19 @@ const receiveMessage = async (request, conversationId) => {
   return { json: message };
 };
 
-const listMessages = (conversationId, before) => ({
+/** The same limits as Chatwoot. */
+const pageOfMessages = (conversationId, query) => {
+  const before = Number(query.get('before') ?? Infinity);
+  const after = Number(query.get('after') ?? 0);
+  const messages = state.messages[conversationId];
+  if (after && before < Infinity) {
+    return messages.filter(({ id }) => id >= after && id < before).slice(0, 1000);
+  }
+  if (after) return messages.filter(({ id }) => id > after).slice(0, 100);
+  return messages.filter(({ id }) => id < before).slice(-20);
+};
+
+const listMessages = (conversationId, query) => ({
   meta: {
     labels: [],
     additional_attributes: {},
@@ -336,9 +369,7 @@ const listMessages = (conversationId, before) => ({
     agent_last_seen_at: 0,
     assignee_last_seen_at: 0,
   },
-  payload: state.messages[conversationId]
-    .filter(({ id }) => !before || id < Number(before))
-    .slice(-20),
+  payload: pageOfMessages(conversationId, query),
 });
 
 const counts = { mine_count: 3, unassigned_count: 0, assigned_count: 3, all_count: 3 };
@@ -353,10 +384,7 @@ const accountRoutes = [
   ],
   [/^conversations\/meta$/, () => ({ meta: counts })],
   [/^conversations\/(\d+)$/, ([, id]) => conversation(Number(id))],
-  [
-    /^conversations\/(\d+)\/messages$/,
-    ([, id], { query }) => listMessages(Number(id), query.get('before')),
-  ],
+  [/^conversations\/(\d+)\/messages$/, ([, id], { query }) => listMessages(Number(id), query)],
   [/^inboxes$/, () => ({ payload: [inbox] })],
   [
     /^notifications$/,
@@ -390,13 +418,17 @@ const answerApp = async request => {
   if (pathname === '/api') return { json: { version: '4.21.0' } };
   if (pathname === '/api/v1/profile') return { json: user };
   if (pathname.startsWith('/uploads/')) {
-    const file = state.uploads.get(path.basename(pathname));
+    const file = state.uploads.get(pathname.split('/')[2]);
     return file ? { file } : { status: 404, json: {} };
   }
 
   const route = pathname.replace(/^\/api\/v1\/accounts\/1\/?/, '');
   const target = route.match(/^conversations\/(\d+)\/messages$/);
   if (target && request.method === 'POST') return receiveMessage(request, Number(target[1]));
+
+  state.pendingReads += 1;
+  await sleep(state.readDelay);
+  state.pendingReads -= 1;
   for (const [pattern, answer] of accountRoutes) {
     const match = route.match(pattern);
     if (match) return { json: answer(match, { query }) };
@@ -406,12 +438,55 @@ const answerApp = async request => {
 
 // Control
 
+const readPhoto = ({ name }) => readFileSync(path.join(cache, 'photos', name));
+
+const describeFile = ({ name, type, bytes }) => ({
+  name,
+  type,
+  size: bytes.length,
+  signature: bytes.toString('latin1', 0, 4),
+  isOriginal: PHOTOS.some(photo => readPhoto(photo).equals(bytes)),
+  ...(type !== 'audio/ogg' && describePhoto(bytes)),
+});
+
+const addIncoming = fields => {
+  const id = state.nextId++;
+  const message = createMessage({
+    conversationId: 1,
+    id,
+    message_type: 0,
+    sender: contact(1),
+    ...(typeof fields === 'function' ? fields(id) : fields),
+  });
+  state.messages[1].push(message);
+  broadcast('message.created', message);
+};
+
+const addReceivedPhoto = () => {
+  const { name } = PHOTOS[0];
+  const bytes = readPhoto(PHOTOS[0]);
+  addIncoming(id => ({
+    content: 'Segue a foto',
+    attachments: [createAttachment({ name, type: 'image/jpeg', bytes }, id)],
+  }));
+};
+
+/** WhatsApp refused a message that the server had accepted. */
+const failLastSent = () => {
+  const message = state.messages[1].findLast(({ message_type }) => message_type === 1);
+  message.status = 'failed';
+  message.content_attributes = { external_error: 'Falha simulada' };
+  broadcast('message.updated', message);
+};
+
 /** Waits for `count` messages and then a little more, so that an extra one is also reported. */
 const waitForSent = async count => {
-  const deadline = Date.now() + SENT_TIMEOUT_MS;
-  while (state.sent.length < count && Date.now() < deadline) await sleep(50);
+  await waitUntil(() => state.sent.length >= count);
   await sleep(SENT_SETTLE_MS);
-  return state.sent;
+  return state.sent.map(({ files, ...message }) => ({
+    ...message,
+    files: files.map(describeFile),
+  }));
 };
 
 const adb = (args, options) =>
@@ -420,9 +495,48 @@ const adb = (args, options) =>
 const setFontScale = scale =>
   adb(['shell', 'settings', 'put', 'system', 'font_scale', String(scale)]);
 
+const setNavigation = mode =>
+  adb(
+    `shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.${mode}`.split(
+      ' ',
+    ),
+  );
+
+const setServer = isOn => {
+  isServerOn = isOn;
+  if (!isOn) connections.forEach(connection => connection.destroy());
+};
+
+/** The app reaches this server through adb, which airplane mode does not cut. */
+const setNetwork = isOn => {
+  setServer(isOn);
+  adb(['shell', 'cmd', 'connectivity', 'airplane-mode', isOn ? 'disable' : 'enable']);
+};
+
+const SAVED_PHOTOS = [
+  ...['--uri', 'content://media/external/images/media'],
+  ...['--where', `"owner_package_name='${process.env.APP_ID}'"`],
+];
+
+const listSavedPhotos = () =>
+  adb(['shell', 'content', 'query', ...SAVED_PHOTOS, '--projection', '_display_name'])
+    .toString()
+    .split('\n')
+    .flatMap(line => line.match(/_display_name=(.+)/)?.[1] ?? []);
+
+/** Opens the app as a tap on a notification does. */
+const openConversation = id => {
+  const link = `https://localhost:${APP_PORT}/app/accounts/1/conversations/${id}`;
+  const activity = `${process.env.APP_ID}/.MainActivity`;
+  adb(['shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', link, '-n', activity]);
+};
+
 const startOver = () => {
   state = createState();
+  setNetwork(true);
   setFontScale(PHONE_FONT_SCALE);
+  setNavigation('gestural');
+  adb(['shell', 'content', 'delete', ...SAVED_PHOTOS]);
 };
 
 const APP_DATA = ['databases', 'files', 'shared_prefs'];
@@ -443,37 +557,40 @@ const restoreSignedIn = () => {
   adb(['exec-in', 'run-as', process.env.APP_ID, 'tar', 'x'], { input: readFileSync(signedInData) });
 };
 
+const commands = {
+  reset: startOver,
+  'save-signed-in': saveSignedIn,
+  'restore-signed-in': () => {
+    startOver();
+    restoreSignedIn();
+  },
+  'open-conversation': openConversation,
+  'font-scale': setFontScale,
+  navigation: setNavigation,
+  network: value => setNetwork(value === 'on'),
+  server: value => setServer(value === 'on'),
+  mode: value => Object.assign(state, { mode: value }),
+  'drop-send': value => Object.assign(state, { droppedSend: Number(value) }),
+  'send-delay': value => Object.assign(state, { sendDelay: Number(value) }),
+  'read-delay': value => Object.assign(state, { readDelay: Number(value) }),
+  'socket-delay': value => Object.assign(state, { socketDelay: Number(value) }),
+  'add-messages': count => {
+    for (let index = 1; index <= count; index += 1) addIncoming({ content: `Nova ${index}` });
+  },
+  'add-photo': addReceivedPhoto,
+  'fail-last-sent': failLastSent,
+  'open-reply-window': () => Object.assign(state, { canReplyToBruno: true }),
+  'wait-for-socket': () => waitUntil(() => sockets.size > 0),
+  'expect-saved-photos': count => waitUntil(() => listSavedPhotos().length === Number(count)),
+  'wait-for-read': () => waitUntil(() => state.pendingReads > 0),
+};
+
 const answerControl = async request => {
   const { pathname, searchParams } = new URL(request.url, 'http://localhost');
   const [, command, value] = pathname.split('/');
-  switch (command) {
-    case 'reset':
-      startOver();
-      return { json: {} };
-    case 'mode':
-      state.mode = value;
-      return { json: {} };
-    case 'send-delay':
-      state.sendDelay = Number(value);
-      return { json: {} };
-    case 'socket-delay':
-      state.socketDelay = Number(value);
-      return { json: {} };
-    case 'font-scale':
-      setFontScale(value);
-      return { json: {} };
-    case 'save-signed-in':
-      saveSignedIn();
-      return { json: {} };
-    case 'restore-signed-in':
-      startOver();
-      restoreSignedIn();
-      return { json: {} };
-    case 'sent':
-      return { json: await waitForSent(Number(searchParams.get('count'))) };
-    default:
-      return { status: 404, json: {} };
-  }
+  if (command === 'sent') return { json: await waitForSent(Number(searchParams.get('count'))) };
+  const isDone = commands[command] && (await commands[command](value)) !== false;
+  return { status: isDone ? 200 : 400, json: {} };
 };
 
 const serve = (name, answer) => async (request, response) => {
@@ -495,6 +612,7 @@ const serve = (name, answer) => async (request, response) => {
   }
 };
 
+const connections = new Set();
 https
   .createServer(
     {
@@ -504,6 +622,12 @@ https
     },
     serve('app', answerApp),
   )
+  .on('connection', connection => {
+    if (!isServerOn) connection.destroy();
+    connections.add(connection);
+    connection.on('close', () => connections.delete(connection));
+  })
+  .on('tlsClientError', () => {})
   .on('upgrade', openSocket)
   .listen(APP_PORT, '127.0.0.1');
 http.createServer(serve('control', answerControl)).listen(CONTROL_PORT, '127.0.0.1');

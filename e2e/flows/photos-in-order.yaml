@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+name: Three photos arrive in the picked order, upright and within the limit
+---
+- runFlow: common/open-chat.yaml
+- runFlow: common/pick-photos.yaml
+- runFlow: { file: common/send-text.yaml, env: { TEXT: Legenda } }
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: >-
+        [{ "text": "Legenda", "isAccepted": true, "files": [{ "type": "image/jpeg", "color": "blue", "isUpright": true, "fitsWhatsApp": true }] },
+        { "text": "", "isAccepted": true, "files": [{ "type": "image/jpeg", "color": "red", "isUpright": true, "fitsWhatsApp": true }] },
+        { "text": "", "isAccepted": true, "files": [{ "type": "image/jpeg", "color": "green", "isUpright": true, "fitsWhatsApp": true }] }]

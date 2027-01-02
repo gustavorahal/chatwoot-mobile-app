@@ -10,9 +10,20 @@ appId: ${APP_ID}
 - assertVisible: Ana Cliente
 - takeScreenshot: list-${SCALE}
 - tapOn: Ana Cliente
-- assertVisible: Digite a mensagem
+- assertVisible: Mensagem
 - takeScreenshot: chat-${SCALE}
+- longPressOn: Oi, pode checar.*
+- assertVisible: (?i)copiar
+- takeScreenshot: menu-${SCALE}
+- back
+- runFlow: pick-photos.yaml
+- takeScreenshot: photos-${SCALE}
 - back
 - tapOn: Bruno Cliente
 - assertVisible: .*janela de mensagem de 24 horas.*
 - takeScreenshot: banner-${SCALE}
+- back
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: network/off } }
+- extendedWaitUntil: { visible: Sem conexão.*, timeout: 15000 }
+- takeScreenshot: offline-${SCALE}
+- runScript: { file: ../../scripts/control.js, env: { COMMAND: network/on } }

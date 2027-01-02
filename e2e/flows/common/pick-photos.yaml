@@ -1,0 +1,10 @@
+# Picks three photos in the open chat, in another order than the picker shows them.
+appId: ${APP_ID}
+---
+- tapOn: { id: add-attachment }
+- tapOn: Fotos
+- tapOn: Photo taken on Dec 18.* # blue
+- tapOn: Photo taken on Dec 20.* # red
+- tapOn: Photo taken on Dec 19.* # green
+- tapOn: Done
+- assertVisible: Enviar fotos como documento.*

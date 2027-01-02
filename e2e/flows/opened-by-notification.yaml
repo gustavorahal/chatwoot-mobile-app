@@ -1,0 +1,13 @@
+appId: ${APP_ID}
+name: A notification opens a chat that works
+---
+- runScript: { file: ../scripts/control.js, env: { COMMAND: restore-signed-in } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: open-conversation/1 } }
+- assertVisible: Mensagem antiga 14
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/1 } }
+# It should show without scrolling: see known-bugs/received-message-hidden.
+- scrollUntilVisible: { element: Nova 1, direction: DOWN }
+- back
+- assertVisible: Ana Cliente
+- assertVisible: Bruno Cliente

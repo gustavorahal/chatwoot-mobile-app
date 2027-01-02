@@ -5,4 +5,4 @@ appId: ${APP_ID}
 - runFlow: { file: send-text.yaml, env: { TEXT: 'Atraso ${DELAY} ms' } }
 - assertVisible:
     text: Atraso ${DELAY} ms
-    above: Digite a mensagem
+    above: Mensagem

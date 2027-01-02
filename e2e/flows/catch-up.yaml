@@ -1,0 +1,24 @@
+appId: ${APP_ID}
+name: Everything missed while offline shows up, in order
+---
+- runFlow: common/open-chat.yaml
+- runFlow: { file: common/send-text.yaml, env: { TEXT: Vai falhar } }
+- hideKeyboard
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: network/off } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: add-messages/25 } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: fail-last-sent } }
+- extendedWaitUntil: { visible: Sem conexão.*, timeout: 15000 }
+- assertNotVisible: Nova 1
+- runScript: { file: ../scripts/control.js, env: { COMMAND: network/on } }
+- extendedWaitUntil: { notVisible: Sem conexão.*, timeout: 30000 }
+- scrollUntilVisible: { element: Nova 1, direction: DOWN }
+- assertVisible: Vai falhar
+- assertVisible: Não enviada
+- evalScript: ${output.number = 1}
+- repeat:
+    times: 24
+    commands:
+      - scrollUntilVisible: { element: 'Nova ${output.number + 1}', direction: DOWN }
+      - assertVisible: { text: 'Nova ${output.number + 1}', below: 'Nova ${output.number}' }
+      - evalScript: ${output.number += 1}

@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: A voice message recorded during a catch-up is sent once
+---
+- runFlow: common/open-chat.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-socket } }
+- tapOn: { id: record-voice }
+- extendedWaitUntil: { visible: '00:(0[2-9]|[1-5]\d)', timeout: 10000 }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: read-delay/6000 } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: network/off } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: network/on } }
+- runScript: { file: ../scripts/control.js, env: { COMMAND: wait-for-read } }
+- tapOn: { text: Enviar gravação, waitToSettleTimeoutMs: 500 }
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: >-
+        [{ "conversationId": 1, "isVoice": true, "files": [{ "type": "audio/ogg", "signature": "OggS" }] }]

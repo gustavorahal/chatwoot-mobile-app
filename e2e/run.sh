@@ -27,11 +27,19 @@ out=e2e/out
 rm -rf "$out"
 mkdir -p "$out"
 
+photos=/sdcard/Pictures/e2e
 restore() {
-  adb shell 'settings put system font_scale 1.0; wm size reset; wm density reset'
+  adb shell "settings put system font_scale 1.0; wm size reset; wm density reset; rm -rf $photos
+    cmd connectivity airplane-mode disable
+    cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural"
   adb reverse --remove tcp:3999
   kill "$server"
 }
+[[ -d "$cache/photos" ]] || node -e "require('./e2e/photos').createPhotos('$cache/photos')"
+adb shell mkdir -p "$photos"
+adb push "$cache/photos/." "$photos" > /dev/null
+adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null
+
 node e2e/server.js > "$out/server.log" 2>&1 &
 server=$!
 trap restore EXIT
@@ -46,5 +54,7 @@ status=0
 ~/.maestro/bin/maestro --udid "$ANDROID_SERIAL" test "${flows[@]}" -e APP_ID="$APP_ID" \
   --format junit --output "$out/report.xml" --test-output-dir "$out" --debug-output "$out/debug" \
   --flatten-debug-output || status=$?
+# Maestro's own summary only says "Unknown error" when a script fails.
+grep -ohE "Error: Expected .*" "$out/debug/maestro.log" | sort -u || true
 echo "Finished in ${SECONDS}s. Details and screenshots: $PWD/$out"
 exit $status

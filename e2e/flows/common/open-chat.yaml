@@ -3,4 +3,4 @@ appId: ${APP_ID}
 ---
 - runFlow: signed-in.yaml
 - tapOn: { text: Ana Cliente, waitToSettleTimeoutMs: 500 }
-- assertVisible: Digite a mensagem
+- assertVisible: Mensagem

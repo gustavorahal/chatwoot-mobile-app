@@ -7,7 +7,7 @@ name: A voice message is sent once as Ogg, even with a double tap
 - extendedWaitUntil: { visible: '00:(0[2-9]|[1-5]\d)', timeout: 10000 }
 - doubleTapOn: { text: Enviar gravação, delay: 250 }
 # The microphone takes the place of the send button, so the second tap could start a new recording.
-- assertVisible: Digite a mensagem
+- assertVisible: Mensagem
 - runScript:
     file: ../scripts/expect-sent.js
     env:

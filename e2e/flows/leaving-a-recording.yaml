@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: Going back during a recording asks before discarding it
+---
+- runFlow: common/open-chat.yaml
+- tapOn: { id: record-voice }
+- extendedWaitUntil: { visible: '00:(0[2-9]|[1-5]\d)', timeout: 10000 }
+- back
+- assertVisible: Descartar gravação\?
+- tapOn: Manter gravação
+- assertVisible: Enviar gravação
+- back
+- tapOn: Descartar
+- assertVisible: Bruno Cliente
+- runScript:
+    file: ../scripts/expect-sent.js
+    env:
+      EXPECTED: >-
+        []

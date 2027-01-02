@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+name: The 24-hour banner goes away when the app comes back
+---
+- runFlow: common/signed-in.yaml
+- tapOn: Bruno Cliente
+- assertVisible: .*janela de mensagem de 24 horas.*
+- pressKey: Home
+- runScript: { file: ../scripts/control.js, env: { COMMAND: open-reply-window } }
+- launchApp: { stopApp: false }
+- assertVisible: Bruno Cliente
+- extendedWaitUntil: { notVisible: .*janela de mensagem de 24 horas.*, timeout: 10000 }

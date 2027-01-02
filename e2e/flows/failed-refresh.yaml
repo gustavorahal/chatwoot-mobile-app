@@ -1,0 +1,9 @@
+appId: ${APP_ID}
+name: The list stays when a refresh fails
+---
+- runFlow: common/signed-in.yaml
+- runScript: { file: ../scripts/control.js, env: { COMMAND: server/off } }
+- swipe: { start: '50%,30%', end: '50%,80%' }
+- assertVisible: Não foi possível conectar.*
+- assertVisible: Ana Cliente
+- assertVisible: Bruno Cliente

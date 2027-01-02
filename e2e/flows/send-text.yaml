@@ -2,7 +2,7 @@ appId: ${APP_ID}
 name: A text message is sent once, even with a double tap
 ---
 - runFlow: common/open-chat.yaml
-- tapOn: Digite a mensagem
+- tapOn: Mensagem
 - inputText: Mensagem de teste
 - doubleTapOn: { id: send-message }
 - assertVisible: Mensagem de teste
