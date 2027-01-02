@@ -3,15 +3,16 @@ name: A double tap sends a text message once and does not start a recording
 ---
 - runFlow: common/open-chat.yaml
 - tapOn: Mensagem
-- inputText: Toque duplo curto
+# Numbers, because the keyboard corrects Portuguese words to English ones.
+- inputText: 1111
 - doubleTapOn: { id: send-message }
-- assertVisible: Toque duplo curto
+- assertVisible: 1111
 # With more time between the taps, the microphone is already in the place of the send button.
-- inputText: Toque duplo longo
+- inputText: 2222
 - doubleTapOn: { id: send-message, delay: 250 }
 - assertVisible: Mensagem
-- assertVisible: Toque duplo longo
+- assertVisible: 2222
 - runScript:
     file: ../scripts/expect-sent.js
     env:
-      EXPECTED: '[{ "conversationId": 1, "text": "Toque duplo curto", "isPrivate": false, "files": [] }, { "text": "Toque duplo longo" }]'
+      EXPECTED: '[{ "conversationId": 1, "text": "1111", "isPrivate": false, "files": [] }, { "text": "2222" }]'
