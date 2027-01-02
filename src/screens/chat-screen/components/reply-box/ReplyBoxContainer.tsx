@@ -54,6 +54,7 @@ import { GlassCircleButton } from '@/components-next/side-toolbar/GlassCircleBut
 import { GlassPillButton } from '@/components-next/side-toolbar/GlassPillButton';
 import { CloseIcon } from '@/svg-icons';
 import { Locked, Unlock } from './MessageTextInput';
+import { useIsDoubleTapOnSend } from './useIsDoubleTapOnSend';
 import { useRestoreReplyModeOnRefocus } from './useRestoreReplyModeOnRefocus';
 import {
   selectCurrentUserAccountId,
@@ -129,8 +130,6 @@ const SHEET_APPEAR_SPRING_CONFIG = {
   damping: 20,
   stiffness: 120,
 };
-
-const DOUBLE_TAP_MS = 500;
 
 // TODO: Implement this
 // const globalConfig = {
@@ -578,17 +577,12 @@ const BottomSheetContent = () => {
     dispatch(setMessageContent({ conversationId, content: updatedContent }));
   };
 
-  // The microphone takes the place of the send button, so a double tap on send would also start a
-  // new recording.
-  const isMicrophoneShown =
-    !isVoiceRecorderOpen && messageContent.length === 0 && attachmentsLength === 0;
-  const microphoneShownAt = useRef(0);
-  useEffect(() => {
-    if (isMicrophoneShown) microphoneShownAt.current = Date.now();
-  }, [isMicrophoneShown]);
+  const isDoubleTapOnSend = useIsDoubleTapOnSend(
+    !isVoiceRecorderOpen && messageContent.length === 0 && attachmentsLength === 0,
+  );
 
   const onPressVoiceRecordIcon = () => {
-    if (Date.now() - microphoneShownAt.current < DOUBLE_TAP_MS) return;
+    if (isDoubleTapOnSend()) return;
     if (isInCall) {
       showToast({ message: i18n.t('CONVERSATION.VOICE_RECORDER.IN_CALL') });
       return;
